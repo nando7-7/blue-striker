@@ -90,6 +90,18 @@ func _notification(what: int) -> void:
 			Input.parse_input_event(e)
 
 
+## Android can reveal its system bars on the first touch after a scene change.
+## Reassert sticky immersive mode after delivering the touch to the game so
+## lobby and HUD controls still receive the tap, then the bars are hidden.
+func _input(event: InputEvent) -> void:
+	if not is_android():
+		return
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		restore_immersive_mode()
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		restore_immersive_mode()
+
+
 ## Godot's Android fullscreen mode enables immersive mode, hiding both system
 ## bars. Apply it at launch and after returning from Android UI such as the
 ## notification shade, permission dialogs, or app switching.
