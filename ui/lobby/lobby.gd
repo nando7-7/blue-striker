@@ -283,7 +283,7 @@ func _add_slot(list: VBoxContainer, m: Dictionary, color: Color = UiStyle.ACCENT
 		name_label.add_theme_color_override("font_color", UiStyle.ACCENT)
 	row.add_child(name_label)
 	if me:
-		var level := ProfileData.level_for(Profile.data.xp()).level
+		var level: int = int(ProfileData.level_for(Profile.data.xp()).level)
 		var level_label := UiStyle.label("Nível %d" % level, &"DimLabel")
 		level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(level_label)
