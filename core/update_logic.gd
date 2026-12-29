@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Set this after Blue Striker has its own public release repository. Never
 ## check for updates from the upstream game's releases in this fork.
-const REPO := ""
+const REPO := "nando7-7/blue-striker"
 const LATEST_URL := "https://api.github.com/repos/%s/releases/latest" % REPO
 ## Only files from this repository's releases are downloaded.
 const DOWNLOAD_PREFIX := "https://github.com/%s/releases/download/" % REPO

@@ -56,6 +56,8 @@ func _ready() -> void:
 	storage_available = _probe_storage()
 	if not storage_available:
 		Log.w("platform", "user:// is not writable; the profile won't be saved.")
+	if is_android():
+		_apply_android_immersive_mode.call_deferred()
 
 
 ## Android drops immersive fullscreen after calls and some system dialogs:
@@ -65,7 +67,7 @@ func _ready() -> void:
 ## panel, go up a page, pause, ask to quit).
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_android():
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		_apply_android_immersive_mode.call_deferred()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST and not is_mobile() and not is_web() and _quit_watchdog == null:
 		_quit_watchdog = Thread.new()
 		_quit_watchdog.start(_force_quit_later)
@@ -86,6 +88,13 @@ func _notification(what: int) -> void:
 			e.action = &"ui_cancel"
 			e.pressed = pressed
 			Input.parse_input_event(e)
+
+
+## Godot's Android fullscreen mode enables immersive mode, hiding both system
+## bars. Apply it at launch and after returning from Android UI such as the
+## notification shade, permission dialogs, or app switching.
+func _apply_android_immersive_mode() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 ## Runs on its own thread: ends the process if the quit that the close

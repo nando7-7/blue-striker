@@ -2,6 +2,16 @@ name: Blue Striker Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'core/**'
+      - 'ui/**'
+      - 'locale/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.github/workflows/blue-striker-android.yml'
 
 permissions:
   contents: read

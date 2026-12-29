@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Blue Striker"
-config/version="1.0.0"
+config/version="1.0.1"
 run/main_scene="res://core/boot.tscn"
 run/flush_stdout_on_print=true
 config/quit_on_go_back=false
@@ -24,6 +24,7 @@ rewards_api_url="https://brasilnorthrp.servegame.com/codiguin"
 
 [autoload]
 
+LocaleService="*res://core/locale_service.gd"
 LogService="*res://core/log_service.gd"
 Platform="*res://core/platform.gd"
 Events="*res://core/events.gd"
