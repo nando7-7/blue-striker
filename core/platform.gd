@@ -66,8 +66,8 @@ func _ready() -> void:
 ## turn it into ui_cancel, so every screen handles it like Escape (close a
 ## panel, go up a page, pause, ask to quit).
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_android():
-		_apply_android_immersive_mode.call_deferred()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and is_android():
+		restore_immersive_mode()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST and not is_mobile() and not is_web() and _quit_watchdog == null:
 		_quit_watchdog = Thread.new()
 		_quit_watchdog.start(_force_quit_later)
@@ -95,6 +95,13 @@ func _notification(what: int) -> void:
 ## notification shade, permission dialogs, or app switching.
 func _apply_android_immersive_mode() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+## Reapplies Android immersive mode after a scene change or returning to the
+## game from a system surface (for example the notification shade).
+func restore_immersive_mode() -> void:
+	if is_android():
+		_apply_android_immersive_mode.call_deferred()
 
 
 ## Runs on its own thread: ends the process if the quit that the close

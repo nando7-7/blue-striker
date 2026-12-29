@@ -58,6 +58,7 @@ var _dots: float = 0.0
 
 
 func _ready() -> void:
+	Platform.restore_immersive_mode()
 	Settings.set_menu_mode(true)
 	config = MatchConfig.pending if MatchConfig.pending != null else MatchConfig.make(MatchConfig.Mode.HOST, "Player")
 	MatchConfig.pending = null
@@ -69,6 +70,7 @@ func _ready() -> void:
 	else:
 		await _connect()
 	_refresh()
+		Platform.restore_immersive_mode()
 
 
 func _add_session() -> void:
