@@ -1,0 +1,60 @@
+name: Blue Striker Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASE: "4.7.2-stable"
+  ANDROID_PLATFORM: "android-36"
+  ANDROID_BUILD_TOOLS: "36.1.0"
+  ANDROID_NDK: "29.0.14206865"
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "platforms;$ANDROID_PLATFORM" \
+            "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK"
+
+      - uses: ./.github/actions/godot-project
+
+      - name: Write build metadata and export APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/write_build_info.py --platform android --arch arm64 --config debug
+          mkdir -p build/android
+          godot --headless --path . --install-android-build-template \
+            --export-debug "Android" build/android/BlueStriker.apk 2>&1 | tee export.log
+          if grep -q "ERROR" export.log; then
+            echo "::error::Godot reported an Android export error"
+            exit 1
+          fi
+          test -f build/android/BlueStriker.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: BlueStriker-Android-${{ github.run_number }}
+          path: build/android/BlueStriker.apk
+          if-no-files-found: error
+          retention-days: 7
