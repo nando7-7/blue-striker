@@ -20,7 +20,7 @@ config/icon="res://icon.svg"
 config/project_settings_override="user://renderer.cfg"
 
 [blue_striker]
-rewards_api_url="https://brasilnorthrp.servegame.com"
+rewards_api_url="https://brasilnorthrp.servegame.com/codiguin"
 
 [autoload]
 

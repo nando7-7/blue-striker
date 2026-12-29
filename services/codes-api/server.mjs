@@ -9,6 +9,7 @@ const publicDir = path.join(root, 'public');
 const dataDir = process.env.BLUE_STRIKER_DATA_DIR || path.join(root, 'data');
 const dataFile = path.join(dataDir, 'store.json');
 const port = Number(process.env.PORT || 8787);
+const basePath = `/${String(process.env.BASE_PATH || 'codiguin').replace(/^\/+|\/+$/g, '')}`;
 const adminPassword = process.env.BLUE_STRIKER_ADMIN_PASSWORD || '';
 if (adminPassword.length < 16) throw new Error('Set BLUE_STRIKER_ADMIN_PASSWORD to a unique password of at least 16 characters.');
 
@@ -69,9 +70,10 @@ if (!store.players || !store.codes) store = { players: {}, codes: {} };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const route = url.pathname === basePath ? '/' : url.pathname.startsWith(`${basePath}/`) ? url.pathname.slice(basePath.length) : '';
   try {
-    if (url.pathname === '/health' && req.method === 'GET') return json(res, 200, { ok: true, service: 'Blue Striker codes' });
-    if (url.pathname === '/api/login' && req.method === 'POST') {
+    if (route === '/health' && req.method === 'GET') return json(res, 200, { ok: true, service: 'Blue Striker codes' });
+    if (route === '/api/login' && req.method === 'POST') {
       const remote = req.socket.remoteAddress || 'unknown';
       const attempt = loginAttempts.get(remote) || { count: 0, since: Date.now() };
       if (Date.now() - attempt.since > 60_000) { attempt.count = 0; attempt.since = Date.now(); }
@@ -83,15 +85,15 @@ const server = http.createServer(async (req, res) => {
       sessions.set(token, { csrf, expires: Date.now() + 8 * 60 * 60 * 1000 });
       return json(res, 200, { csrf }, { 'set-cookie': `bs_admin=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${process.env.NODE_ENV === 'production' ? '; Secure' : ''}` });
     }
-    if (url.pathname === '/api/logout' && req.method === 'POST') {
+    if (route === '/api/logout' && req.method === 'POST') {
       const s = session(req); if (s) sessions.delete(s.token);
       return json(res, 200, { ok: true }, { 'set-cookie': 'bs_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' });
     }
-    if (url.pathname === '/api/player/sync' && req.method === 'POST') {
+    if (route === '/api/player/sync' && req.method === 'POST') {
       const input = await body(req); if (!idOk(input.player_id)) return json(res, 400, { error: 'ID de jogador inválido.' });
       const p = playerFor(input.player_id, input.name); await save(); return json(res, 200, safePlayer(p));
     }
-    if (url.pathname === '/api/redeem' && req.method === 'POST') {
+    if (route === '/api/redeem' && req.method === 'POST') {
       const input = await body(req); if (!idOk(input.player_id)) return json(res, 400, { error: 'ID de jogador inválido.' });
       const key = codeHash(input.code || ''); const entry = store.codes[key];
       if (!entry || entry.used_at) return json(res, 400, { error: 'Código inválido, expirado ou já resgatado.' });
@@ -100,7 +102,7 @@ const server = http.createServer(async (req, res) => {
       const mail = { id: randomBytes(12).toString('hex'), item_id: entry.item_id, name: entry.item_name, description: entry.description, received_unix: Math.floor(Date.now() / 1000), claimed: false };
       player.mailbox.push(mail); await save(); return json(res, 200, { ok: true, message: 'Resgate concluído! Confira o correio.', player: safePlayer(player) });
     }
-    if (url.pathname === '/api/mail/claim' && req.method === 'POST') {
+    if (route === '/api/mail/claim' && req.method === 'POST') {
       const input = await body(req); if (!idOk(input.player_id)) return json(res, 400, { error: 'ID de jogador inválido.' });
       const player = store.players[input.player_id]; if (!player) return json(res, 404, { error: 'Perfil não encontrado.' });
       const mail = player.mailbox.find(item => item.id === input.mail_id);
@@ -110,18 +112,18 @@ const server = http.createServer(async (req, res) => {
       if (!player.inventory.includes(mail.item_id)) player.inventory.push(mail.item_id);
       await save(); return json(res, 200, { ok: true, message: 'Item recebido e guardado no inventário.', player: safePlayer(player) });
     }
-    if (url.pathname.startsWith('/api/admin/')) {
+    if (route.startsWith('/api/admin/')) {
       const s = admin(req, res); if (!s) return;
-      if (url.pathname === '/api/admin/players' && req.method === 'GET') {
+      if (route === '/api/admin/players' && req.method === 'GET') {
         const players = Object.values(store.players).map(safePlayer).sort((a, b) => b.seen_at - a.seen_at);
         return json(res, 200, { players });
       }
-      if (url.pathname === '/api/admin/verify' && req.method === 'POST') {
+      if (route === '/api/admin/verify' && req.method === 'POST') {
         const input = await body(req); if (!idOk(input.player_id)) return json(res, 400, { error: 'ID de jogador inválido.' });
         const player = store.players[input.player_id]; if (!player) return json(res, 404, { error: 'Jogador ainda não apareceu no jogo.' });
         player.verified = input.verified === true; await save(); return json(res, 200, { player: safePlayer(player) });
       }
-      if (url.pathname === '/api/admin/codes' && req.method === 'POST') {
+      if (route === '/api/admin/codes' && req.method === 'POST') {
         const input = await body(req); const itemId = String(input.item_id || ''); const itemName = String(input.item_name || '').slice(0, 64);
         const count = Math.max(1, Math.min(100, Number(input.count || 1)));
         if (!/^[a-z0-9_]{2,48}$/.test(itemId) || !itemName) return json(res, 400, { error: 'Recompensa inválida.' });
@@ -134,13 +136,13 @@ const server = http.createServer(async (req, res) => {
         }
         await save(); return json(res, 201, { codes: generated });
       }
-      if (url.pathname === '/api/admin/codes' && req.method === 'GET') {
+      if (route === '/api/admin/codes' && req.method === 'GET') {
         const codes = Object.values(store.codes).map(c => ({ item_id: c.item_id, item_name: c.item_name, created_at: c.created_at, used_at: c.used_at, used_by: c.used_by }));
         return json(res, 200, { codes });
       }
       return json(res, 404, { error: 'Rota administrativa não encontrada.' });
     }
-    if (url.pathname === '/' || url.pathname === '/admin') {
+    if (route === '/' || route === '/admin') {
       const html = await readFile(path.join(publicDir, 'admin.html'));
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
       return res.end(html);

@@ -16,14 +16,18 @@ $env:PORT = '8787'
 node services/codes-api/server.mjs
 ```
 
-Open `http://127.0.0.1:8787/admin`. The API binds to localhost so expose it
+Open `http://127.0.0.1:8787/codiguin`. The API binds to localhost so expose it
 through an HTTPS reverse proxy on the VPS. Configure a long, unique admin
 password as a Windows service secret; never put it in Git or in the game.
 Keep the data directory backed up and restrict its Windows ACL to the service
 account. Use TLS for every public request.
 
+The default public route is `/codiguin`; the panel opens at
+`https://your-domain/codiguin` and API routes live below that path. The
+`BASE_PATH` environment variable can change the route prefix.
+
 To connect a game build, set `blue_striker/rewards_api_url` in `project.godot`
-to the HTTPS base URL (no trailing slash), then export the game again. The
+to the HTTPS base URL including `/codiguin` (no trailing slash), then export the game again. The
 game will register its install ID and nickname, fetch its mailbox and verified
 status, redeem codes, and claim mail through the API. Leave the setting blank
 for an offline build; the old local demo code remains available then.
