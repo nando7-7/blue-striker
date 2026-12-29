@@ -213,10 +213,34 @@ func _show_weapon(id: StringName) -> void:
 		_models[id] = m
 	var model: Node3D = _models[id]
 	model.visible = true
+	_apply_weapon_skin(model, id)
 	_muzzle = model.get_node("Muzzle")
 	if _flash.get_parent() != null:
 		_flash.get_parent().remove_child(_flash)
 	_muzzle.add_child(_flash)
+
+
+func _apply_weapon_skin(model: Node3D, id: StringName) -> void:
+	if id != &"pulse_rifle":
+		return
+	var skin: String = str(Profile.data.data.get("equipped_skins", {}).get("pulse_rifle", ""))
+	var tint := Color(0.3, 0.76, 1.0) if skin == "pulse_blue_skin" else Color(1.0, 0.34, 0.28) if skin == "pulse_red_skin" else Color.WHITE
+	if tint == Color.WHITE or model.has_meta("blue_striker_skin_applied"):
+		return
+	for item: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := item as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		for surface in mesh_instance.mesh.get_surface_count():
+			var original := mesh_instance.get_active_material(surface)
+			if not original is BaseMaterial3D:
+				continue
+			var material := (original as BaseMaterial3D).duplicate() as BaseMaterial3D
+			material.albedo_color = material.albedo_color * tint
+			material.emission_enabled = true
+			material.emission = tint * 0.16
+			mesh_instance.set_surface_override_material(surface, material)
+	model.set_meta("blue_striker_skin_applied", true)
 
 
 ## Scoped this frame with `weapon` (null: not scoped). Call before update_view.

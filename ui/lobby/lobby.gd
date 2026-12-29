@@ -275,11 +275,13 @@ func _add_slot(list: VBoxContainer, m: Dictionary, color: Color = UiStyle.ACCENT
 	initial.add_theme_font_size_override("font_size", 20)
 	initial.custom_minimum_size = Vector2(36, 30)
 	row.add_child(initial)
-	var name_label := UiStyle.label(m.name)
+	var name_label := UiStyle.label(m.name + ("  ✓" if me and RewardCodes.verified else ""))
 	name_label.add_theme_font_override("font", UiStyle.font_display_bold)
 	name_label.add_theme_font_size_override("font_size", 22)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if me:
+	if me and RewardCodes.verified:
+		name_label.add_theme_color_override("font_color", Color(0.35, 0.72, 1.0))
+	elif me:
 		name_label.add_theme_color_override("font_color", UiStyle.ACCENT)
 	row.add_child(name_label)
 	if me:

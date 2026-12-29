@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel Blue Striker</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111c;--panel:#111f2d;--line:#25394b;--text:#eaf4ff;--muted:#9fb3c7;--blue:#45a7ff;--green:#60d69a}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#132b43,var(--bg) 55%);color:var(--text);font:16px system-ui,Segoe UI,sans-serif;min-height:100vh}
+    main{max-width:1050px;margin:auto;padding:32px 18px 64px}h1{margin:0;font-size:30px}h2{font-size:21px;margin:0 0 16px}.sub{color:var(--muted);margin:6px 0 26px}.card{background:#111f2dee;border:1px solid var(--line);border-radius:14px;padding:20px;margin:16px 0;box-shadow:0 18px 50px #0003}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}input,select,button{font:inherit;border-radius:9px;border:1px solid #34516a;padding:11px 13px;background:#0b1723;color:var(--text)}input,select{min-width:180px}button{background:#1678c7;border:0;font-weight:700;cursor:pointer}button:hover{background:#278de0}button.secondary{background:#25394b}button.good{background:#136946}button.warn{background:#72323c}small,.muted{color:var(--muted)}.hidden{display:none!important}.status{min-height:24px;color:#ffd080;margin:10px 0}.badge{color:#77c4ff;font-weight:800}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:650px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--muted);font-size:13px;text-transform:uppercase}code{word-break:break-all;color:#93d0ff}.codes{display:grid;gap:7px;margin-top:14px}.top{display:flex;justify-content:space-between;gap:16px;align-items:center}.danger{color:#ff9e9e}
+  </style>
+</head>
+<body><main>
+  <div class="top"><div><h1>Blue Striker</h1><div class="sub">Painel privado de códigos, recompensas e verificação</div></div><button id="logout" class="secondary hidden">Sair</button></div>
+  <section id="login" class="card"><h2>Entrar no painel</h2><div class="row"><input id="password" type="password" autocomplete="current-password" placeholder="Senha administrativa"><button id="login-btn">Entrar</button></div><div id="login-status" class="status"></div><small>Use uma senha exclusiva configurada no servidor da VPS.</small></section>
+  <div id="dashboard" class="hidden">
+    <section class="card"><h2>Gerar códigos</h2><div class="row"><select id="item"><option value="pulse_blue_skin|Pintura Azul — Pulse Rifle">Pintura Azul — Pulse Rifle</option><option value="pulse_red_skin|Pintura Vermelha — Pulse Rifle">Pintura Vermelha — Pulse Rifle</option></select><input id="count" type="number" min="1" max="100" value="1" aria-label="Quantidade"><button id="generate">Gerar</button></div><div id="code-status" class="status"></div><div id="generated" class="codes"></div><small>Cada código é de uso único. Copie e guarde os códigos quando forem exibidos.</small></section>
+    <section class="card"><div class="top"><h2>Jogadores</h2><button id="refresh" class="secondary">Atualizar lista</button></div><div id="player-status" class="status"></div><div class="table-wrap"><table><thead><tr><th>Nick</th><th>ID da conta deste aparelho</th><th>Visto</th><th>Selo</th><th>Ação</th></tr></thead><tbody id="players"></tbody></table></div><small>O jogador aparece depois de abrir o jogo com a API configurada. O ID é local deste aparelho.</small></section>
+  </div>
+</main>
+<script>
+let csrf = '';
+const $ = id => document.getElementById(id);
+async function api(url, method='GET', data=null) {
+  const headers = {}; if (data !== null) headers['content-type'] = 'application/json'; if (csrf) headers['x-bs-csrf'] = csrf;
+  const response = await fetch(url, {method, credentials:'same-origin', headers, body:data === null ? undefined : JSON.stringify(data)});
+  const result = await response.json().catch(()=>({error:'Resposta inválida do servidor.'}));
+  if (!response.ok) throw new Error(result.error || `Erro ${response.status}`); return result;
+}
+function showDashboard() { $('login').classList.add('hidden'); $('dashboard').classList.remove('hidden'); $('logout').classList.remove('hidden'); refreshPlayers(); }
+$('login-btn').onclick = async () => { try { const r = await api('/api/login','POST',{password:$('password').value}); csrf=r.csrf; $('password').value=''; showDashboard(); } catch(e) { $('login-status').textContent=e.message; } };
+$('password').onkeydown = e => { if(e.key==='Enter') $('login-btn').click(); };
+$('logout').onclick = async () => { try { await api('/api/logout','POST',{}); } catch {} csrf=''; $('dashboard').classList.add('hidden'); $('logout').classList.add('hidden'); $('login').classList.remove('hidden'); };
+$('refresh').onclick = refreshPlayers;
+async function refreshPlayers() {
+  try {
+    const {players}=await api('/api/admin/players'); const body=$('players'); body.replaceChildren();
+    for(const p of players) {
+      const tr=document.createElement('tr'); const name=document.createElement('td'); name.textContent=p.name;
+      const id=document.createElement('td'); const code=document.createElement('code'); code.textContent=p.id; id.append(code);
+      const seen=document.createElement('td'); seen.textContent=new Date(p.seen_at).toLocaleString('pt-BR');
+      const badge=document.createElement('td'); badge.innerHTML=p.verified?'<span class="badge">✓ Verificado</span>':'<span class="muted">—</span>';
+      const action=document.createElement('td'); const button=document.createElement('button'); button.className=p.verified?'warn':'good'; button.textContent=p.verified?'Remover selo':'Verificar'; button.onclick=async()=>{try{await api('/api/admin/verify','POST',{player_id:p.id,verified:!p.verified});await refreshPlayers();}catch(e){$('player-status').textContent=e.message;}}; action.append(button);
+      tr.append(name,id,seen,badge,action); body.append(tr);
+    }
+    $('player-status').textContent=players.length?`${players.length} jogador(es) encontrado(s).`:'Nenhum jogador apareceu ainda.';
+  } catch(e) { $('player-status').textContent=e.message; if(e.message.includes('login')) $('logout').click(); }
+}
+$('generate').onclick = async () => {
+  try { const [item_id,item_name]=$('item').value.split('|'); const r=await api('/api/admin/codes','POST',{item_id,item_name,count:Number($('count').value)}); $('generated').replaceChildren(); for(const value of r.codes){const row=document.createElement('code');row.textContent=value;$('generated').append(row);} $('code-status').textContent=`${r.codes.length} código(s) criado(s). Copie agora; o valor completo não será mostrado de novo.`; }
+  catch(e){$('code-status').textContent=e.message;}
+};
+</script></body></html>

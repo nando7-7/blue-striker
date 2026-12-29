@@ -35,6 +35,7 @@ static func fresh() -> ProfileData:
 		"redeemed_codes": [],
 		"inventory": [],
 		"mailbox": [],
+		"equipped_skins": {},
 	}
 	return p
 
@@ -123,6 +124,7 @@ func _normalize() -> void:
 	data.redeemed_codes = Array(data.get("redeemed_codes", []))
 	data.inventory = Array(data.get("inventory", []))
 	data.mailbox = Array(data.get("mailbox", []))
+	data.equipped_skins = Dictionary(data.get("equipped_skins", {}))
 
 
 # --- Progress ---

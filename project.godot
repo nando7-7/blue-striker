@@ -19,6 +19,9 @@ config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 config/project_settings_override="user://renderer.cfg"
 
+[blue_striker]
+rewards_api_url=""
+
 [autoload]
 
 LogService="*res://core/log_service.gd"

@@ -108,6 +108,8 @@ func _ready() -> void:
 	_offer_rejoin()
 	_update_player_card()
 	Profile.changed.connect(_update_player_card)
+	if RewardCodes.remote_enabled():
+		RewardCodes.sync_remote(_player_name())
 	_show(Page.HOME, false)
 	_animate_in()
 	if _try_join_link():
@@ -564,7 +566,11 @@ func _show_status(text: String) -> void:
 func _update_player_card() -> void:
 	var lv := ProfileData.level_for(Profile.data.xp())
 	_badge.text = str(lv.level)
-	_chip_name.text = _player_name()
+	_chip_name.text = _player_name() + ("  ✓" if RewardCodes.verified else "")
+	if RewardCodes.verified:
+		_chip_name.add_theme_color_override("font_color", Color(0.35, 0.72, 1.0))
+	else:
+		_chip_name.remove_theme_color_override("font_color")
 	_xp_bar.max_value = lv.needed
 	_xp_bar.value = lv.into
 	_xp_label.text = tr("MENU_XP_PROGRESS") % [lv.level, lv.into, lv.needed]

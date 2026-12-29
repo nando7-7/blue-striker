@@ -1249,7 +1249,10 @@ func _handle_event(e: Dictionary) -> void:
 					hud.on_shield_broken()
 					audio.cue("shield_break", "CAPTION_SHIELD_BROKEN")
 		"death":
-			_kill_feed.add_death(e, _display_name, me)
+			var verified_name := func(id: int) -> String:
+				var player_name := _display_name(id)
+				return player_name + "  ✓" if id == me and RewardCodes.verified else player_name
+			_kill_feed.add_death(e, verified_name, me)
 			if e.victim != me and _visuals.has(e.victim):
 				effects.derez(e.position, (_visuals[e.victim] as PlayerVisual).color)
 			if e.victim == me:

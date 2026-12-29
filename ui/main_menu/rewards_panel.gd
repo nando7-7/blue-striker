@@ -8,6 +8,7 @@ var _code_edit: LineEdit
 var _status: Label
 var _mail_list: VBoxContainer
 var _inventory: Label
+var _skin_actions: VBoxContainer
 var _claim_status: Label
 var _back: Button
 
@@ -72,15 +73,23 @@ func _init() -> void:
 	_inventory = UiStyle.label("", &"DimLabel")
 	_inventory.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_inventory)
+	_skin_actions = VBoxContainer.new()
+	_skin_actions.add_theme_constant_override("separation", 6)
+	root.add_child(_skin_actions)
 	visible = false
 
 
 func open() -> void:
 	_status.text = ""
 	_claim_status.text = ""
-	_refresh()
 	visible = true
 	_code_edit.grab_focus()
+	if RewardCodes.remote_enabled():
+		var result: Dictionary = await RewardCodes.sync_remote(MatchConfig.profile_name())
+		if not result.ok:
+			_status.text = str(result.get("message", "Servidor de recompensas indisponível."))
+			_status.add_theme_color_override("font_color", UiStyle.WARN)
+	_refresh()
 
 
 func close() -> void:
@@ -89,7 +98,7 @@ func close() -> void:
 
 
 func _redeem() -> void:
-	var result: Dictionary = RewardCodes.redeem(_code_edit.text)
+	var result: Dictionary = await RewardCodes.redeem(_code_edit.text)
 	_status.text = str(result.message)
 	_status.add_theme_color_override("font_color", UiStyle.GOOD if result.ok else UiStyle.WARN)
 	if result.ok:
@@ -127,10 +136,25 @@ func _refresh() -> void:
 	for item_id: String in inventory:
 		names.append(RewardCodes.item_display_name(item_id))
 	_inventory.text = "Inventário: %s" % (", ".join(names) if not names.is_empty() else "vazio")
+	for child in _skin_actions.get_children():
+		child.queue_free()
+	for item_id: String in inventory:
+		if not RewardCodes.is_weapon_skin(item_id):
+			continue
+		var skin_row := HBoxContainer.new()
+		_skin_actions.add_child(skin_row)
+		skin_row.add_child(UiStyle.label(RewardCodes.item_display_name(item_id), &"DimLabel"))
+		var equip := UiStyle.menu_button("Equipado" if RewardCodes.is_skin_equipped(item_id) else "Equipar",
+				&"PrimaryButton")
+		equip.disabled = RewardCodes.is_skin_equipped(item_id)
+		equip.pressed.connect(func() -> void:
+			RewardCodes.equip_skin(item_id)
+			_refresh())
+		skin_row.add_child(equip)
 
 
 func _claim(mail_id: String) -> void:
-	var result: Dictionary = RewardCodes.claim(mail_id)
+	var result: Dictionary = await RewardCodes.claim(mail_id)
 	_claim_status.text = str(result.message)
 	_claim_status.add_theme_color_override("font_color", UiStyle.GOOD if result.ok else UiStyle.WARN)
 	_refresh()

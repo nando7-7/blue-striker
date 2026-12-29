@@ -13,6 +13,7 @@
 export_credentials.cfg
 eos_credentials.cfg
 .env
+/services/codes-api/data/
 
 # Generated at export time
 /build_info.json
