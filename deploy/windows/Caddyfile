@@ -1,0 +1,4 @@
+brasilnorthrp.servegame.com {
+	@codiguin path /codiguin /codiguin/*
+	reverse_proxy @codiguin 127.0.0.1:8787
+}
