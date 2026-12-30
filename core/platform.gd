@@ -109,7 +109,7 @@ func _request_android_system_bars_hidden() -> void:
 	var version_class: Variant = JavaClassWrapper.wrap("android.os.Build$VERSION")
 	if version_class == null or int(version_class.SDK_INT) < 30:
 		return
-	var activity := _android_activity()
+	var activity: Variant = _android_activity()
 	if activity == null:
 		return
 	var inset_types: Variant = JavaClassWrapper.wrap("android.view.WindowInsets$Type")
