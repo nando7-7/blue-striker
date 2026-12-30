@@ -22,6 +22,9 @@ var _primary: int = 0
 var _primary_buttons: Array[Button] = []
 var _title: Label
 var _blurb: Label
+var _avatar_data := PackedByteArray()
+var _avatar_preview := TextureRect.new()
+var _avatar_picker: FileDialog
 
 
 func _init() -> void:
@@ -69,6 +72,31 @@ func _init() -> void:
 	_name_edit.custom_minimum_size.y = 52
 	_name_edit.text_submitted.connect(func(_t: String) -> void: release_focus_owner())
 	side.add_child(_name_edit)
+	side.add_child(_gap())
+	side.add_child(UiStyle.label("CUSTOMIZE_AVATAR", &"DimLabel"))
+	var avatar_row := HBoxContainer.new()
+	avatar_row.add_theme_constant_override("separation", 12)
+	side.add_child(avatar_row)
+	_avatar_preview.custom_minimum_size = Vector2(64, 64)
+	_avatar_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_avatar_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	avatar_row.add_child(_avatar_preview)
+	var avatar_actions := VBoxContainer.new()
+	avatar_actions.add_theme_constant_override("separation", 6)
+	avatar_row.add_child(avatar_actions)
+	var choose_avatar := UiStyle.menu_button("CUSTOMIZE_AVATAR_CHOOSE")
+	choose_avatar.pressed.connect(_choose_avatar)
+	avatar_actions.add_child(choose_avatar)
+	var clear_avatar := UiStyle.menu_button("CUSTOMIZE_AVATAR_CLEAR")
+	clear_avatar.pressed.connect(_clear_avatar)
+	avatar_actions.add_child(clear_avatar)
+	_avatar_picker = FileDialog.new()
+	_avatar_picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_avatar_picker.access = FileDialog.ACCESS_FILESYSTEM
+	_avatar_picker.use_native_dialog = true
+	_avatar_picker.add_filter("*.png,*.jpg,*.jpeg,*.webp;Images;image/png,image/jpeg,image/webp")
+	_avatar_picker.file_selected.connect(_load_avatar)
+	add_child(_avatar_picker)
 	side.add_child(_gap())
 	side.add_child(UiStyle.label("CUSTOMIZE_COLOR", &"DimLabel"))
 	var swatches := HFlowContainer.new()
@@ -162,6 +190,9 @@ func load_profile(player_name: String) -> void:
 	_character = MatchConfig.profile_character()
 	_color = MatchConfig.profile_color()
 	_primary = MatchConfig.profile_primary()
+	var saved_avatar: Variant = Settings.get_value("profile", "avatar")
+	_avatar_data = saved_avatar if saved_avatar is PackedByteArray and saved_avatar.size() <= Protocol.MAX_AVATAR_BYTES else PackedByteArray()
+	_refresh_avatar()
 	_refresh()
 
 
@@ -173,6 +204,65 @@ func save() -> void:
 
 func release_focus_owner() -> void:
 	_name_edit.release_focus()
+
+
+func _choose_avatar() -> void:
+	_avatar_picker.popup_centered_ratio(0.75)
+
+
+func _load_avatar(path: String) -> void:
+	var source := FileAccess.get_file_as_bytes(path)  # also reads Android content:// URIs from SAF
+	if source.is_empty() or source.size() > 16 * 1024 * 1024:
+		Log.w("profile", "selected avatar is empty or larger than 16 MiB")
+		return
+	var image := Image.new()
+	var err: Error = ERR_FILE_UNRECOGNIZED
+	if source.size() >= 8 and source.slice(0, 8) == PackedByteArray([137, 80, 78, 71, 13, 10, 26, 10]):
+		err = image.load_png_from_buffer(source)
+	elif source.size() >= 3 and source[0] == 0xFF and source[1] == 0xD8 and source[2] == 0xFF:
+		err = image.load_jpg_from_buffer(source)
+	elif source.size() >= 12 and source.slice(0, 4).get_string_from_ascii() == "RIFF":
+		err = image.load_webp_from_buffer(source)
+	if err != OK:
+		Log.w("profile", "could not read selected avatar (%s)" % error_string(err))
+		return
+	image.decompress()
+	if image.is_empty():
+		return
+	image.convert(Image.FORMAT_RGB8)
+	var side := mini(image.get_width(), image.get_height())
+	var crop := Rect2i((image.get_width() - side) / 2, (image.get_height() - side) / 2, side, side)
+	image = image.get_region(crop)
+	image.resize(48, 48, Image.INTERPOLATE_LANCZOS)
+	var encoded := image.save_jpg_to_buffer(0.5)
+	if encoded.size() > Protocol.MAX_AVATAR_BYTES:
+		image.resize(32, 32, Image.INTERPOLATE_LANCZOS)
+		encoded = image.save_jpg_to_buffer(0.45)
+	if encoded.size() > Protocol.MAX_AVATAR_BYTES:
+		image.resize(24, 24, Image.INTERPOLATE_LANCZOS)
+		encoded = image.save_jpg_to_buffer(0.4)
+	if encoded.size() > Protocol.MAX_AVATAR_BYTES:
+		return
+	_avatar_data = encoded
+	Settings.set_value("profile", "avatar", _avatar_data)
+	Settings.save_settings()
+	_refresh_avatar()
+
+
+func _clear_avatar() -> void:
+	_avatar_data = PackedByteArray()
+	Settings.set_value("profile", "avatar", _avatar_data)
+	Settings.save_settings()
+	_refresh_avatar()
+
+
+func _refresh_avatar() -> void:
+	if _avatar_data.is_empty():
+		_avatar_preview.texture = null
+		return
+	var image := Image.new()
+	if image.load_jpg_from_buffer(_avatar_data) == OK:
+		_avatar_preview.texture = ImageTexture.create_from_image(image)
 
 
 ## The preview runs only while the tab is shown; hidden, its rig is freed.

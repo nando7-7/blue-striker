@@ -11,6 +11,7 @@ const DEFAULTS := {
 		"character": "sentinel",  ## CharacterRig.SELECTABLE
 		"color": 0,  ## PlayerVisual.PALETTE index, 0 = auto
 		"primary": 0,  ## Loadouts.PRIMARIES index
+		"avatar": PackedByteArray(),  ## small JPEG portrait selected in the profile
 		"map": "station",  ## Maps.PLAYABLE, for Play and Host
 		"mode": "ffa",  ## GameMode.IDS, for Play and Host
 		"minutes": 10,  ## match length (LobbySession.DURATIONS), for single player and lobbies

@@ -230,7 +230,7 @@ func _ready() -> void:
 			touch.visible = false
 		else:
 			var me := server.add_local_player(config.player_name, config.character, config.color, config.primary,
-					MatchConfig.profile_uuid())
+					MatchConfig.profile_uuid(), config.avatar)
 			input.look_yaw = me.state.yaw
 		if config.online:
 			_info.text = tr("NET_ONLINE_HOSTING") % _online_code
@@ -271,6 +271,7 @@ func _start_client(token: int) -> bool:
 	client.character = config.character
 	client.color = config.color
 	client.primary = config.primary
+	client.avatar = config.avatar
 	client.spectate = config.spectate
 	client.uuid = MatchConfig.profile_uuid()
 	client.reconnect_token = token
@@ -1042,6 +1043,7 @@ func _update_match_ui(delta: float) -> void:
 	var my_team := _team_of(local_id())
 	# Co-op shows the wave instead (_update_objective).
 	hud.set_teams(my_team, _team_scores() if my_team < 2 and _game_mode() != GameMode.WAVES else PackedInt32Array())
+	hud.set_players(_roster())
 	var me := _local_player()
 	if me != null:
 		var names := PackedStringArray()

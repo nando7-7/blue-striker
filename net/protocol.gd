@@ -4,7 +4,7 @@ extends RefCounted
 ## may only send HELLO (during auth), CMD, PING, PONG and LOADED; the server
 ## rejects anything else (PLAN §3.7 whitelist).
 
-const VERSION := 11
+const VERSION := 12
 const MAGIC := 0x464E4F49  ## "IONF"
 ## HELLO flags.
 const HELLO_SPECTATE := 1
@@ -26,6 +26,8 @@ const CH_CHAT := 2  ## reliable ordered: chat (later)
 const MAX_CLIENT_PACKET := 256
 const CMD_REDUNDANCY := 4
 const MAX_NAME_BYTES := 48
+## Profile portraits are normalized to 48×48 JPEGs before entering the wire protocol.
+const MAX_AVATAR_BYTES := 768
 ## Rows in a results message: everyone who played part of the match, so
 ## bots that gave way to joining players count too (more than MAX_PEERS).
 const MAX_RESULT_ROWS := 32
@@ -50,10 +52,12 @@ static func weapon_id(index: int) -> StringName:
 ## PlayerVisual.PALETTE indices).
 ## `spectate`: watch the match without playing (no player, no commands).
 static func encode_hello(compat: String, build: String, uuid: String, player_name: String, token: int = 0,
-		character: int = 0, color: int = 0, primary: int = 0, spectate: bool = false) -> PackedByteArray:
+		character: int = 0, color: int = 0, primary: int = 0, spectate: bool = false,
+		avatar: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	var portrait := avatar if avatar.size() <= MAX_AVATAR_BYTES else PackedByteArray()
 	return Wire.Writer.new().u32(MAGIC).u16(VERSION).str8(compat).str8(build).str8(uuid) \
 			.str8(player_name.left(MAX_NAME_BYTES)).u32(token >> 32).u32(token & 0xFFFFFFFF).u8(character & 0xFF) \
-			.u8(color & 0xFF).u8(primary & 0xFF).u8(HELLO_SPECTATE if spectate else 0).data()
+			.u8(color & 0xFF).u8(primary & 0xFF).u8(HELLO_SPECTATE if spectate else 0).u16(portrait.size()).bytes(portrait).data()
 
 
 ## Returns {} if malformed.
@@ -68,6 +72,10 @@ static func decode_hello(data: PackedByteArray) -> Dictionary:
 	out["color"] = r.u8()
 	out["primary"] = r.u8()
 	out["spectate"] = (r.u8() & HELLO_SPECTATE) != 0
+	var avatar_size := r.u16()
+	if avatar_size > MAX_AVATAR_BYTES:
+		return {}
+	out["avatar"] = r.bytes(avatar_size)
 	return out if r.ok and r.remaining() == 0 else {}
 
 
@@ -188,6 +196,9 @@ static func encode_roster(match_id: int, roster: Array, mode: int = GameMode.FFA
 		w.u16(p.id).u8(1 if p.bot else 0).u8(p.get("character", 0) & 0xFF).u8(p.get("color", 0) & 0xFF) \
 				.i16(p.score).u8(p.get("team", GameMode.NO_TEAM)).u16(p.get("kills", 0)).u16(p.get("deaths", 0)) \
 				.u16(p.get("assists", 0)).str8(p.name)
+		var avatar: PackedByteArray = p.get("avatar", PackedByteArray())
+		avatar = avatar if avatar.size() <= MAX_AVATAR_BYTES else PackedByteArray()
+		w.u16(avatar.size()).bytes(avatar)
 	return w.data()
 
 
@@ -197,8 +208,13 @@ static func decode_roster(data: PackedByteArray) -> Dictionary:
 	var out := {"match_id": r.u32(), "mode": r.u8(), "team_scores": PackedInt32Array([r.i16(), r.i16()]), "players": []}
 	var n := r.u8()
 	for i in n:
-		out.players.append({"id": r.u16(), "bot": r.u8() == 1, "character": r.u8(), "color": r.u8(), "score": r.i16(),
-				"team": r.u8(), "kills": r.u16(), "deaths": r.u16(), "assists": r.u16(), "name": r.str8()})
+		var player := {"id": r.u16(), "bot": r.u8() == 1, "character": r.u8(), "color": r.u8(), "score": r.i16(),
+				"team": r.u8(), "kills": r.u16(), "deaths": r.u16(), "assists": r.u16(), "name": r.str8()}
+		var avatar_size := r.u16()
+		if avatar_size > MAX_AVATAR_BYTES:
+			return {}
+		player["avatar"] = r.bytes(avatar_size)
+		out.players.append(player)
 	return out if r.ok and out.mode < GameMode.IDS.size() else {}
 
 

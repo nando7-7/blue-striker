@@ -41,6 +41,7 @@ var _grenades: int = 0
 var _prompt: String = ""
 var _team: int = GameMode.NO_TEAM
 var _team_scores := PackedInt32Array()
+var _team_avatars: Array = [[], []]  ## each entry: [{id, texture}]
 var _reload: float = 0.0  ## 0 = not reloading, else progress 0..1
 ## Where the weapon chips and the ammo counter were drawn, for touch taps.
 var _slot_rects: Array[Rect2] = []
@@ -165,6 +166,30 @@ func set_timer(seconds_left: int, show: bool) -> void:
 func set_teams(team: int, scores: PackedInt32Array) -> void:
 	_team = team
 	_team_scores = scores
+
+
+## Team portraits are decoded only when the roster's portrait bytes change.
+func set_players(players: Array) -> void:
+	var next: Array = [[], []]
+	for p: Dictionary in players:
+		var team := int(p.get("team", GameMode.NO_TEAM))
+		if team < 0 or team > 1 or p.get("bot", false):
+			continue
+		var data: PackedByteArray = p.get("avatar", PackedByteArray())
+		if data.is_empty() or data.size() > Protocol.MAX_AVATAR_BYTES:
+			continue
+		var texture: Texture2D
+		for old: Dictionary in _team_avatars[team]:
+			if old.id == int(p.id) and old.data == data:
+				texture = old.texture
+				break
+		if texture == null:
+			var image := Image.new()
+			if image.load_jpg_from_buffer(data) != OK:
+				continue
+			texture = ImageTexture.create_from_image(image)
+		next[team].append({"id": int(p.id), "data": data, "texture": texture})
+	_team_avatars = next
 
 
 ## "Press E: swap for RAIL SNIPER", or "" for none.
@@ -336,6 +361,7 @@ func _draw_top() -> void:
 		# Team scores either side of the centre, ours underlined; our own
 		# score under them.
 		for t in 2:
+			_draw_team_avatars(t, x + (-145.0 if t == 0 else 145.0) * s, y + 17 * s)
 			var tx := x + (-44.0 if t == 0 else 44.0) * s
 			var col: Color = GameMode.team_color(t)
 			_text(Vector2(tx, y + 28 * s), str(_team_scores[t]), 30, col, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.font_display_bold)
@@ -349,6 +375,23 @@ func _draw_top() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER)
 	if not _objective.is_empty():
 		_text(Vector2(x, y + 44 * s), _objective, 18, _objective_color, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.font_display_bold)
+
+
+func _draw_team_avatars(team: int, center_x: float, center_y: float) -> void:
+	var portraits: Array = _team_avatars[team]
+	if portraits.is_empty():
+		return
+	var s := _scale
+	var touch_limit := 5 if _touch else 8
+	var visible_count := mini(portraits.size(), touch_limit)
+	var icon := (16.0 if _touch else 18.0) * s
+	var gap := 3.0 * s
+	var start_x := center_x - (visible_count * icon + maxi(visible_count - 1, 0) * gap) * 0.5
+	for i in visible_count:
+		var at := Vector2(start_x + i * (icon + gap), center_y - icon * 0.5)
+		var col: Color = GameMode.team_color(team)
+		draw_rect(Rect2(at - Vector2(1.5 * s, 1.5 * s), Vector2(icon + 3 * s, icon + 3 * s)), col)
+		draw_texture_rect(portraits[i].texture, Rect2(at, Vector2(icon, icon)), false)
 
 
 ## Top-left: "60 FPS  42 ms", latency green / amber / red. On touch screens

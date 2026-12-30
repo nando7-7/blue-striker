@@ -112,6 +112,7 @@ var last_winner: int = 0
 var _play_started_tick: int = 0
 var _instance_id: int = 0  ## makes match_result_ids unique across server runs
 var _departed: Dictionary = {}  ## reconnect token -> {player_id, score, expires_ms}
+var _avatar_by_player: Dictionary = {}  ## player id -> bounded profile portrait bytes
 var _bot_seq: int = 0
 var _rng := RandomNumberGenerator.new()
 
@@ -147,6 +148,7 @@ class Client:
 	var restored_score: int = 0
 	var restored_team: int = -1  ## TDM: the team to rejoin after a reconnect
 	var primary: int = 0  ## Loadouts.PRIMARIES index
+	var avatar := PackedByteArray()
 	var backlog_since_ms: int = 0  ## WebSocket: when its send queue last went over STREAM_BACKLOG_BYTES
 	var resync: bool = false  ## WebSocket: send the next snapshot as a full state
 	var coalesced: int = 0  ## WebSocket: snapshots skipped behind a backlog
@@ -198,12 +200,13 @@ func start(port: int, movement_config: MovementConfig, weapons: Array[WeaponData
 
 
 func add_local_player(player_name: String, character: int = 0, color: int = 0, primary: int = 0,
-		uuid: String = "") -> SimPlayer:
+		uuid: String = "", avatar: PackedByteArray = PackedByteArray()) -> SimPlayer:
 	local_player_id = LOCAL_PLAYER_ID
 	var p := world.add_player(local_player_id, _loadout_for(primary), player_name, false)
 	_join_team(p, team_plan.get(uuid, -1))
 	p.character = character
 	p.color = color
+	_avatar_by_player[local_player_id] = avatar if avatar.size() <= Protocol.MAX_AVATAR_BYTES else PackedByteArray()
 	stats.add_player(local_player_id, player_name, false, world.tick)
 	update_bot_fill()
 	_on_humans_changed()
@@ -389,7 +392,8 @@ func roster() -> Array:
 		var l: MatchStats.Line = stats.lines.get(id)
 		out.append({"id": id, "name": p.display_name, "bot": p.is_bot, "character": p.character, "color": p.color,
 				"score": world.scores.get(id, 0), "team": p.team if GameMode.is_team_mode(game_mode) else GameMode.NO_TEAM,
-				"kills": l.kills if l else 0, "deaths": l.deaths if l else 0, "assists": l.assists if l else 0})
+				"kills": l.kills if l else 0, "deaths": l.deaths if l else 0, "assists": l.assists if l else 0,
+				"avatar": _avatar_by_player.get(id, PackedByteArray())})
 	return out
 
 
@@ -736,6 +740,7 @@ func _validate_hello(id: int, hello: Dictionary) -> String:
 	c.character = hello.character
 	c.color = hello.color
 	c.primary = clampi(hello.primary, 0, Loadouts.PRIMARIES.size() - 1)
+	c.avatar = hello.get("avatar", PackedByteArray())
 	_expire_departed()
 	var back: Dictionary = _departed.get(hello.token, {})
 	if not back.is_empty() and _player_id_free(back.player_id):
@@ -748,6 +753,7 @@ func _validate_hello(id: int, hello: Dictionary) -> String:
 		c.player_id = _allocate_player_id()
 		c.token = ((_rng.randi() & 0x3FFFFFFF) << 32) | _rng.randi() | 1
 	clients[id] = c
+	_avatar_by_player[c.player_id] = c.avatar
 	Log.i("server", "peer %d is %s: player %d%s%s" % [id, c.name, c.player_id, ", spectator" if c.spectator else "",
 			", back with score %d" % c.restored_score if c.restored_score != 0 else ""])
 	return ""

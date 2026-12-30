@@ -154,3 +154,11 @@ class Reader:
 			return ""
 		_p += n
 		return _d.slice(_p - n, _p).get_string_from_utf8()
+
+	func bytes(length: int) -> PackedByteArray:
+		if length < 0 or not _need(length):
+			ok = false
+			return PackedByteArray()
+		var out := _d.slice(_p, _p + length)
+		_p += length
+		return out

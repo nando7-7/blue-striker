@@ -34,6 +34,7 @@ var player_name: String = "Player"
 var character: int = 0  ## sent in the handshake (CharacterRig.SELECTABLE index)
 var color: int = 0  ## sent in the handshake (PlayerVisual.PALETTE index)
 var primary: int = 0  ## sent in the handshake (Loadouts.PRIMARIES index)
+var avatar := PackedByteArray()  ## profile portrait, sent in the handshake
 ## Join as a spectator (sent in the handshake): no player, no prediction;
 ## every player arrives as a remote entity.
 var spectate: bool = false
@@ -116,7 +117,7 @@ func join(address: String, port: int, movement_config: MovementConfig, weapons: 
 	Log.i("client", "joining the match as \"%s\" (character %d, colour %d, primary %d%s%s)" % [player_name, character,
 			color, primary, ", spectating" if spectate else "", ", reconnecting" if reconnect_token != 0 else ""])
 	var hello := Protocol.encode_hello(BuildInfo.compat_hash, BuildInfo.artifact_id,
-			uuid, player_name, reconnect_token, character, color, primary, spectate)
+			uuid, player_name, reconnect_token, character, color, primary, spectate, avatar)
 	return transport.join_peer(peer, hello) if peer != null else transport.join(address, port, hello)
 
 
