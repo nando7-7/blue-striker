@@ -96,8 +96,37 @@ func _notification(what: int) -> void:
 func _apply_android_immersive_mode() -> void:
 	var mode_before := DisplayServer.window_get_mode()
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	_request_android_system_bars_hidden()
 	Log.i("platform", "Android immersive requested: window mode %d -> %d" % [
 			mode_before, DisplayServer.window_get_mode()])
+
+
+## Godot's Android mode can still report fullscreen while Android has restored
+## its system bars. On API 30+, also ask WindowInsetsController to hide them.
+func _request_android_system_bars_hidden() -> void:
+	if not Engine.has_singleton("AndroidRuntime"):
+		return
+	var version_class: Variant = JavaClassWrapper.wrap("android.os.Build$VERSION")
+	if version_class == null or int(version_class.SDK_INT) < 30:
+		return
+	var activity := _android_activity()
+	if activity == null:
+		return
+	var inset_types: Variant = JavaClassWrapper.wrap("android.view.WindowInsets$Type")
+	if inset_types == null:
+		return
+	var system_bars := int(inset_types.call("systemBars"))
+	var hide_bars := func() -> void:
+		var window: Variant = activity.call("getWindow")
+		var controller: Variant = window.call("getInsetsController") if window != null else null
+		if controller == null:
+			return
+		# BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE: 2
+		controller.call("setSystemBarsBehavior", 2)
+		controller.call("hide", system_bars)
+	var runtime: Variant = Engine.get_singleton("AndroidRuntime")
+	var runnable: Variant = runtime.call("createRunnableFromGodotCallable", hide_bars)
+	activity.call("runOnUiThread", runnable)
 
 
 ## Reasserts fullscreen after Android system UI, the keyboard, or a lobby touch.
