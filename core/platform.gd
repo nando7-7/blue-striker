@@ -94,7 +94,10 @@ func _notification(what: int) -> void:
 ## bars. Apply it at launch and after returning from Android UI such as the
 ## notification shade, permission dialogs, or app switching.
 func _apply_android_immersive_mode() -> void:
+	var mode_before := DisplayServer.window_get_mode()
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	Log.i("platform", "Android immersive requested: window mode %d -> %d" % [
+			mode_before, DisplayServer.window_get_mode()])
 
 
 ## Reasserts fullscreen after Android system UI, the keyboard, or a lobby touch.

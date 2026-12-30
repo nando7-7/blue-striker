@@ -55,6 +55,7 @@ var _team_name_edit: LineEdit
 var _swatches: HBoxContainer
 var _swatch_pick: int = 0
 var _dots: float = 0.0
+var _immersive_diagnostic_logged: bool = false
 
 
 func _ready() -> void:
@@ -75,6 +76,10 @@ func _ready() -> void:
 ## Defer until Godot finishes dispatching the touch so the selected control still
 ## receives it before the system bars are hidden again.
 func _input(event: InputEvent) -> void:
+	if not _immersive_diagnostic_logged:
+		_immersive_diagnostic_logged = true
+		Log.i("lobby", "first input: Android feature=%s, window mode=%d" % [
+				Platform.is_android(), DisplayServer.window_get_mode()])
 	if not Platform.is_android():
 		return
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
