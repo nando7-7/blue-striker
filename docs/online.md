@@ -58,6 +58,11 @@ web and dedicated-server builds never touch it.
   client builds): product, sandbox, deployment and client IDs plus the
   client secret from the Epic Developer Portal (product IONFALL, client
   `ionfall-client`, policy `p2p-client`). Without it online play is hidden.
+- The Android GitHub Actions build writes that file only inside the runner
+  from repository Actions secrets named `EOS_PRODUCT_ID`, `EOS_SANDBOX_ID`,
+  `EOS_DEPLOYMENT_ID`, `EOS_CLIENT_ID`, and `EOS_CLIENT_SECRET`. Add those
+  values under **Settings → Secrets and variables → Actions** for the
+  repository; without them the APK still builds, but only LAN play is shown.
 - The EOSG addon is vendored in `addons/epic-online-services-godot/`; see its
   `VENDORED.md` for local changes. Its Linux libraries are rebuilt to run on
   glibc 2.34+ (Ubuntu 22.04).
