@@ -484,7 +484,13 @@ func apply_environment(root: Node) -> void:
 		var env: Environment = (we as WorldEnvironment).environment
 		if env == null:
 			continue
-		env.glow_enabled = bool(video("glow"))
+		# Some Android Adreno devices render the Mobile renderer's 3D view as
+		# one flat color when glow is enabled (Godot issue #86621). Keep the
+		# effect on other devices, but disable it on Adreno so the game remains
+		# visible on phones such as the Poco X4 Pro.
+		var android_adreno := Platform.is_android() \
+				and RenderingServer.get_video_adapter_name().to_lower().contains("adreno")
+		env.glow_enabled = bool(video("glow")) and not android_adreno
 		# Ambient occlusion grounds the players and the kit's corners
 		# (Forward+ only: the desktop renderer option).
 		env.ssao_enabled = video("ssao") == true and RenderingServer.get_current_rendering_method() == "forward_plus"
