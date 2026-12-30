@@ -71,6 +71,18 @@ func _ready() -> void:
 	_refresh()
 
 
+## Android may leave its sticky immersive mode after the first lobby interaction.
+## Defer until Godot finishes dispatching the touch so the selected control still
+## receives it before the system bars are hidden again.
+func _input(event: InputEvent) -> void:
+	if not Platform.is_android():
+		return
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		Platform.restore_immersive_mode()
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		Platform.restore_immersive_mode()
+
+
 func _add_session() -> void:
 	session.name = "Lobby"
 	add_child(session)
@@ -499,6 +511,7 @@ func _show_swatches() -> void:
 func _save_team() -> void:
 	session.set_team_style(_editing_team, _team_name_edit.text, _swatch_pick)
 	_team_editor.visible = false
+	Platform.restore_immersive_mode()
 	Settings.set_value("profile", "team_names", Array(session.team_names))
 	Settings.set_value("profile", "team_colors", Array(session.team_colors))
 	Settings.save_settings()
@@ -515,6 +528,7 @@ func _make_team_editor() -> Control:
 	_team_name_edit.max_length = GameMode.MAX_TEAM_NAME
 	_team_name_edit.custom_minimum_size.y = 52
 	_team_name_edit.text_submitted.connect(func(_t: String) -> void: _save_team())
+	_team_name_edit.focus_exited.connect(Platform.restore_immersive_mode)
 	box.add_child(_team_name_edit)
 	box.add_child(MenuKit.section("LOBBY_TEAM_COLOUR"))
 	_swatches = HBoxContainer.new()
@@ -534,7 +548,9 @@ func _make_team_editor() -> Control:
 	save.pressed.connect(_save_team)
 	buttons.add_child(save)
 	var cancel := UiStyle.menu_button("LOBBY_TEAM_CANCEL")
-	cancel.pressed.connect(func() -> void: _team_editor.visible = false)
+	cancel.pressed.connect(func() -> void:
+		_team_editor.visible = false
+		Platform.restore_immersive_mode())
 	buttons.add_child(cancel)
 	return root
 
