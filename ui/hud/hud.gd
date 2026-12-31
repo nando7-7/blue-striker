@@ -168,28 +168,35 @@ func set_teams(team: int, scores: PackedInt32Array) -> void:
 	_team_scores = scores
 
 
-## Team portraits are decoded only when the roster's portrait bytes change.
-func set_players(players: Array) -> void:
+## Decode only when the portrait changes; life state comes from the simulation.
+func set_players(players: Array, alive_by_id: Dictionary) -> void:
 	var next: Array = [[], []]
+	var free_index := 0
 	for p: Dictionary in players:
 		var team := int(p.get("team", GameMode.NO_TEAM))
-		if team < 0 or team > 1 or p.get("bot", false):
+		if p.get("bot", false):
+			continue
+		if _team_scores.is_empty():
+			team = free_index % 2
+			free_index += 1
+		elif team < 0 or team > 1:
 			continue
 		var data: PackedByteArray = p.get("avatar", PackedByteArray())
-		if data.is_empty() or data.size() > Protocol.MAX_AVATAR_BYTES:
-			continue
+		if data.size() > Protocol.MAX_AVATAR_BYTES:
+			data = PackedByteArray()
 		var texture: Texture2D
 		for old: Dictionary in _team_avatars[team]:
 			if old.id == int(p.id) and old.data == data:
 				texture = old.texture
 				break
-		if texture == null:
+		if texture == null and not data.is_empty():
 			var image := Image.new()
-			if image.load_jpg_from_buffer(data) != OK:
-				continue
-			texture = ImageTexture.create_from_image(image)
-		next[team].append({"id": int(p.id), "data": data, "texture": texture})
+			if PortraitTransfer.valid_image(data) and image.load_jpg_from_buffer(data) == OK:
+				texture = ImageTexture.create_from_image(image)
+		next[team].append({"id": int(p.id), "data": data, "texture": texture,
+				"alive": bool(alive_by_id.get(int(p.id), true)), "name": str(p.name)})
 	_team_avatars = next
+	queue_redraw()
 
 
 ## "Press E: swap for RAIL SNIPER", or "" for none.
@@ -356,42 +363,49 @@ func _draw_top() -> void:
 		var urgent := _timer_seconds <= 30
 		_text(Vector2(x, y + 31 * s), "%d:%02d" % [floori(_timer_seconds / 60.0), _timer_seconds % 60], 32,
 				UiStyle.WARN if urgent else UiStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.font_display_bold)
-		y += 48 * s
 	if _team_scores.size() == 2:
-		# Team scores either side of the centre, ours underlined; our own
-		# score under them.
+		# One strip: portraits, team score, clock, team score, portraits.
 		for t in 2:
-			_draw_team_avatars(t, x + (-145.0 if t == 0 else 145.0) * s, y + 17 * s)
-			var tx := x + (-44.0 if t == 0 else 44.0) * s
+			_draw_team_avatars(t, x + (-130.0 if t == 0 else 130.0) * s, y + 20 * s)
+			var tx := x + (-100.0 if t == 0 else 100.0) * s
 			var col: Color = GameMode.team_color(t)
 			_text(Vector2(tx, y + 28 * s), str(_team_scores[t]), 30, col, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.font_display_bold)
-			# Team shape (◆ cyan, ▲ orange) so teams aren't told apart by colour alone.
-			UiStyle.draw_team_shape(self, t, Vector2(tx + (-30.0 if t == 0 else 30.0) * s, y + 18 * s), 9.0 * s, col)
 			if t == _team:
 				draw_rect(Rect2(Vector2(tx - 20 * s, y + 34 * s), Vector2(40 * s, 3 * s)), col)
-		_text(Vector2(x, y + 26 * s), "·", 24, UiStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-		y += 30 * s
+		y += 44 * s
+	else:
+		for t in 2:
+			_draw_team_avatars(t, x + (-85.0 if t == 0 else 85.0) * s, y + 20 * s)
+	if _team_scores.is_empty() and _timer_shown:
+		y += 48 * s
 	_text(Vector2(x, y + 20 * s), tr("HUD_SCORE") % _score, 20 if _team_scores.is_empty() else 15, UiStyle.TEXT_DIM,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	if not _objective.is_empty():
 		_text(Vector2(x, y + 44 * s), _objective, 18, _objective_color, HORIZONTAL_ALIGNMENT_CENTER, UiStyle.font_display_bold)
 
 
-func _draw_team_avatars(team: int, center_x: float, center_y: float) -> void:
+func _draw_team_avatars(team: int, edge_x: float, center_y: float) -> void:
 	var portraits: Array = _team_avatars[team]
 	if portraits.is_empty():
 		return
 	var s := _scale
-	var touch_limit := 5 if _touch else 8
-	var visible_count := mini(portraits.size(), touch_limit)
-	var icon := (16.0 if _touch else 18.0) * s
-	var gap := 3.0 * s
-	var start_x := center_x - (visible_count * icon + maxi(visible_count - 1, 0) * gap) * 0.5
+	var icon := (26.0 if _touch else 32.0) * s
+	var gap := 4.0 * s
+	var available := maxf(size.x * 0.5 - 136.0 * s, 0.0)
+	var visible_count := mini(portraits.size(), mini(8, floori(available / (icon + gap))))
 	for i in visible_count:
-		var at := Vector2(start_x + i * (icon + gap), center_y - icon * 0.5)
-		var col: Color = GameMode.team_color(team)
-		draw_rect(Rect2(at - Vector2(1.5 * s, 1.5 * s), Vector2(icon + 3 * s, icon + 3 * s)), col)
-		draw_texture_rect(portraits[i].texture, Rect2(at, Vector2(icon, icon)), false)
+		var at := Vector2(edge_x - icon - i * (icon + gap) if team == 0 else edge_x + i * (icon + gap), center_y - icon * 0.5)
+		var rect := Rect2(at, Vector2(icon, icon))
+		var col: Color = GameMode.team_color(team) if not _team_scores.is_empty() else UiStyle.ACCENT
+		var alive: bool = portraits[i].alive
+		draw_rect(rect.grow(1.5 * s), col if alive else Color(col, 0.4))
+		var texture: Texture2D = portraits[i].texture
+		if texture != null:
+			draw_texture_rect(texture, rect, false, Color.WHITE if alive else Color(1, 1, 1, 0.3))
+		else:
+			draw_rect(rect, Color(0.06, 0.09, 0.13, 1.0 if alive else 0.45))
+			_text(Vector2(rect.get_center().x, rect.end.y - 6 * s), str(portraits[i].name).left(1).to_upper(), 16,
+					col if alive else Color(col, 0.4), HORIZONTAL_ALIGNMENT_CENTER, UiStyle.font_display_bold)
 
 
 ## Top-left: "60 FPS  42 ms", latency green / amber / red. On touch screens

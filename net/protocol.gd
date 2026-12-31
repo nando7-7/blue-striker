@@ -4,7 +4,7 @@ extends RefCounted
 ## may only send HELLO (during auth), CMD, PING, PONG and LOADED; the server
 ## rejects anything else (PLAN §3.7 whitelist).
 
-const VERSION := 12
+const VERSION := 13
 const MAGIC := 0x464E4F49  ## "IONF"
 ## HELLO flags.
 const HELLO_SPECTATE := 1
@@ -13,21 +13,21 @@ const DEFAULT_PORT := 47710
 const DEFAULT_WEB_PORT := 47711
 const MAX_PEERS := 16
 
-enum Msg { CMD = 10, PING = 11, PONG = 12, SNAPSHOT = 13, WELCOME = 20, PHASE = 21, ROSTER = 22, EVENT = 23, LOADED = 24, NOTICE = 25, RESULTS = 26, LOADOUT = 27, LOBBY = 28, START = 29, TEAM_PICK = 30 }
+enum Msg { CMD = 10, PING = 11, PONG = 12, SNAPSHOT = 13, WELCOME = 20, PHASE = 21, ROSTER = 22, EVENT = 23, LOADED = 24, NOTICE = 25, RESULTS = 26, LOADOUT = 27, LOBBY = 28, START = 29, TEAM_PICK = 30, PORTRAIT = 31 }
 ## NOTICE codes: host lifecycle hints (PLAN §3.5.1, best effort).
 enum Notice { HOST_PAUSED = 1, HOST_RESUMED = 2, RETURN_TO_LOBBY = 3, SERVER_SHUTDOWN = 4, KICKED = 5 }
-const CLIENT_MESSAGES := [Msg.CMD, Msg.PING, Msg.PONG, Msg.LOADED, Msg.LOADOUT]
+const CLIENT_MESSAGES := [Msg.CMD, Msg.PING, Msg.PONG, Msg.LOADED, Msg.LOADOUT, Msg.PORTRAIT]
 
 ## Logical channels (PLAN §3.3.3).
 const CH_GAME := 0  ## unreliable: commands, snapshots, pings
 const CH_CONTROL := 1  ## reliable ordered: welcome, phases, roster, critical events
 const CH_CHAT := 2  ## reliable ordered: chat (later)
 
-const MAX_CLIENT_PACKET := 256
+const MAX_CLIENT_PACKET := 1024
 const CMD_REDUNDANCY := 4
 const MAX_NAME_BYTES := 48
-## Profile portraits are normalized to 48×48 JPEGs before entering the wire protocol.
-const MAX_AVATAR_BYTES := 768
+## Square JPEG portraits travel in separate bounded, reliable chunks.
+const MAX_AVATAR_BYTES := 12288
 ## Rows in a results message: everyone who played part of the match, so
 ## bots that gave way to joining players count too (more than MAX_PEERS).
 const MAX_RESULT_ROWS := 32
@@ -196,9 +196,8 @@ static func encode_roster(match_id: int, roster: Array, mode: int = GameMode.FFA
 		w.u16(p.id).u8(1 if p.bot else 0).u8(p.get("character", 0) & 0xFF).u8(p.get("color", 0) & 0xFF) \
 				.i16(p.score).u8(p.get("team", GameMode.NO_TEAM)).u16(p.get("kills", 0)).u16(p.get("deaths", 0)) \
 				.u16(p.get("assists", 0)).str8(p.name)
-		var avatar: PackedByteArray = p.get("avatar", PackedByteArray())
-		avatar = avatar if avatar.size() <= MAX_AVATAR_BYTES else PackedByteArray()
-		w.u16(avatar.size()).bytes(avatar)
+		# Portraits are sent separately so roster updates stay small.
+		w.u16(0)
 	return w.data()
 
 

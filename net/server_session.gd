@@ -149,6 +149,7 @@ class Client:
 	var restored_team: int = -1  ## TDM: the team to rejoin after a reconnect
 	var primary: int = 0  ## Loadouts.PRIMARIES index
 	var avatar := PackedByteArray()
+	var portrait_upload := PortraitTransfer.Assembler.new()
 	var backlog_since_ms: int = 0  ## WebSocket: when its send queue last went over STREAM_BACKLOG_BYTES
 	var resync: bool = false  ## WebSocket: send the next snapshot as a full state
 	var coalesced: int = 0  ## WebSocket: snapshots skipped behind a backlog
@@ -206,7 +207,7 @@ func add_local_player(player_name: String, character: int = 0, color: int = 0, p
 	_join_team(p, team_plan.get(uuid, -1))
 	p.character = character
 	p.color = color
-	_avatar_by_player[local_player_id] = avatar if avatar.size() <= Protocol.MAX_AVATAR_BYTES else PackedByteArray()
+	_avatar_by_player[local_player_id] = avatar if PortraitTransfer.valid_image(avatar) else PackedByteArray()
 	stats.add_player(local_player_id, player_name, false, world.tick)
 	update_bot_fill()
 	_on_humans_changed()
@@ -740,7 +741,7 @@ func _validate_hello(id: int, hello: Dictionary) -> String:
 	c.character = hello.character
 	c.color = hello.color
 	c.primary = clampi(hello.primary, 0, Loadouts.PRIMARIES.size() - 1)
-	c.avatar = hello.get("avatar", PackedByteArray())
+	c.avatar = PackedByteArray()
 	_expire_departed()
 	var back: Dictionary = _departed.get(hello.token, {})
 	if not back.is_empty() and _player_id_free(back.player_id):
@@ -810,6 +811,16 @@ func _on_peer_joined(id: int) -> void:
 	transport.send(id, Protocol.encode_phase(match_id, phase_seq, phase, world.tick, phase_ends_tick, world.match_seed),
 			Protocol.CH_CONTROL, true)
 	transport.send(id, Protocol.encode_roster(match_id, roster(), game_mode, world.team_scores), Protocol.CH_CONTROL, true)
+	for player_id: int in _avatar_by_player:
+		_send_portrait(id, player_id, _avatar_by_player[player_id])
+
+
+## Keep portraits out of frequent roster broadcasts and below the P2P packet limit.
+func _send_portrait(peer_id: int, player_id: int, image: PackedByteArray) -> void:
+	if image.is_empty():
+		return
+	for offset in range(0, image.size(), PortraitTransfer.CHUNK_BYTES):
+		transport.send(peer_id, PortraitTransfer.encode(player_id, image, offset), Protocol.CH_CONTROL, true)
 
 
 func _on_peer_left(id: int) -> void:
@@ -818,6 +829,8 @@ func _on_peer_left(id: int) -> void:
 		Log.i("server", "%s (player %d) left%s, rtt was %.0f ms" % [c.name, c.player_id,
 				", may reconnect for %d s" % (RECONNECT_WINDOW_MS / 1000) if c.loaded and not c.spectator else "", c.rtt_ms])
 	clients.erase(id)
+	if c != null:
+		_avatar_by_player.erase(c.player_id)
 	if c != null and not c.spectator:
 		if c.loaded:
 			var gone: SimPlayer = world.players.get(c.player_id)
@@ -838,6 +851,14 @@ func _on_message(id: int, data: PackedByteArray) -> void:
 	if c.spectator and type == Protocol.Msg.CMD:
 		return  # spectators have no player to command
 	match type:
+		Protocol.Msg.PORTRAIT:
+			if not c.spectator and c.avatar.is_empty():
+				var complete: PackedByteArray = c.portrait_upload.push(PortraitTransfer.decode(data))
+				if not complete.is_empty():
+					c.avatar = complete
+					_avatar_by_player[c.player_id] = complete
+					for peer: Client in clients.values():
+						_send_portrait(peer.id, c.player_id, complete)
 		Protocol.Msg.CMD:
 			_on_commands(c, data)
 		Protocol.Msg.PING:

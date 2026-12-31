@@ -34,7 +34,11 @@ var player_name: String = "Player"
 var character: int = 0  ## sent in the handshake (CharacterRig.SELECTABLE index)
 var color: int = 0  ## sent in the handshake (PlayerVisual.PALETTE index)
 var primary: int = 0  ## sent in the handshake (Loadouts.PRIMARIES index)
-var avatar := PackedByteArray()  ## profile portrait, sent in the handshake
+var avatar := PackedByteArray()  ## profile portrait, sent after authentication
+var _portrait_offset := 0
+var _portrait_timer := 0.0
+var _portraits: Dictionary = {}  ## player id -> complete JPEG
+var _portrait_downloads: Dictionary = {}  ## player id -> assembler
 ## Join as a spectator (sent in the handshake): no player, no prediction;
 ## every player arrives as a remote entity.
 var spectate: bool = false
@@ -116,8 +120,12 @@ func join(address: String, port: int, movement_config: MovementConfig, weapons: 
 	_last_packet_ms = Time.get_ticks_msec()
 	Log.i("client", "joining the match as \"%s\" (character %d, colour %d, primary %d%s%s)" % [player_name, character,
 			color, primary, ", spectating" if spectate else "", ", reconnecting" if reconnect_token != 0 else ""])
+	_portrait_offset = 0
+	_portrait_timer = 0.0
+	_portraits.clear()
+	_portrait_downloads.clear()
 	var hello := Protocol.encode_hello(BuildInfo.compat_hash, BuildInfo.artifact_id,
-			uuid, player_name, reconnect_token, character, color, primary, spectate, avatar)
+			uuid, player_name, reconnect_token, character, color, primary, spectate)
 	return transport.join_peer(peer, hello) if peer != null else transport.join(address, port, hello)
 
 
@@ -211,6 +219,12 @@ func _process(delta: float) -> void:
 
 
 func _process_frame(delta: float) -> void:
+	if not spectate and _portrait_offset < avatar.size() and PortraitTransfer.valid_image(avatar):
+		_portrait_timer -= delta
+		if _portrait_timer <= 0.0:
+			transport.send(1, PortraitTransfer.encode(0, avatar, _portrait_offset), Protocol.CH_CONTROL, true)
+			_portrait_offset = mini(_portrait_offset + PortraitTransfer.CHUNK_BYTES, avatar.size())
+			_portrait_timer = 0.1  # leave room for gameplay traffic
 	_ping_timer -= delta
 	if _ping_timer <= 0.0:
 		transport.send(1, Protocol.encode_ping(Time.get_ticks_msec() & 0xFFFFFFFF), Protocol.CH_GAME, false)
@@ -355,9 +369,23 @@ func _handle_message(_id: int, data: PackedByteArray) -> void:
 		Protocol.Msg.ROSTER:
 			var r := Protocol.decode_roster(data)
 			if not r.is_empty():
+				for p: Dictionary in r.players:
+					p["avatar"] = _portraits.get(p.id, PackedByteArray())
 				roster = r.players
 				game_mode = r.mode
 				team_scores = r.team_scores
+		Protocol.Msg.PORTRAIT:
+			var part := PortraitTransfer.decode(data)
+			if not part.is_empty() and part.id > 0:
+				if not _portrait_downloads.has(part.id):
+					_portrait_downloads[part.id] = PortraitTransfer.Assembler.new()
+				var complete: PackedByteArray = _portrait_downloads[part.id].push(part)
+				if not complete.is_empty():
+					_portraits[part.id] = complete
+					_portrait_downloads.erase(part.id)
+					for p: Dictionary in roster:
+						if p.id == part.id:
+							p["avatar"] = complete
 		Protocol.Msg.RESULTS:
 			var res := Protocol.decode_results(data)
 			if not res.is_empty():

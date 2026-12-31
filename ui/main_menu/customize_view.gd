@@ -77,9 +77,12 @@ func _init() -> void:
 	var avatar_row := HBoxContainer.new()
 	avatar_row.add_theme_constant_override("separation", 12)
 	side.add_child(avatar_row)
-	_avatar_preview.custom_minimum_size = Vector2(64, 64)
+	_avatar_preview.custom_minimum_size = Vector2(96, 96)
+	_avatar_preview.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_avatar_preview.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_avatar_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_avatar_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_avatar_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_avatar_preview.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	avatar_row.add_child(_avatar_preview)
 	var avatar_actions := VBoxContainer.new()
 	avatar_actions.add_theme_constant_override("separation", 6)
@@ -233,14 +236,15 @@ func _load_avatar(path: String) -> void:
 	var side := mini(image.get_width(), image.get_height())
 	var crop := Rect2i((image.get_width() - side) / 2, (image.get_height() - side) / 2, side, side)
 	image = image.get_region(crop)
-	image.resize(48, 48, Image.INTERPOLATE_LANCZOS)
-	var encoded := image.save_jpg_to_buffer(0.5)
+	image.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+	var encoded := image.save_jpg_to_buffer(0.88)
+	for quality: float in [0.8, 0.72, 0.64]:
+		if encoded.size() <= Protocol.MAX_AVATAR_BYTES:
+			break
+		encoded = image.save_jpg_to_buffer(quality)
 	if encoded.size() > Protocol.MAX_AVATAR_BYTES:
-		image.resize(32, 32, Image.INTERPOLATE_LANCZOS)
-		encoded = image.save_jpg_to_buffer(0.45)
-	if encoded.size() > Protocol.MAX_AVATAR_BYTES:
-		image.resize(24, 24, Image.INTERPOLATE_LANCZOS)
-		encoded = image.save_jpg_to_buffer(0.4)
+		image.resize(96, 96, Image.INTERPOLATE_LANCZOS)
+		encoded = image.save_jpg_to_buffer(0.8)
 	if encoded.size() > Protocol.MAX_AVATAR_BYTES:
 		return
 	_avatar_data = encoded

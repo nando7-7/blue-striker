@@ -976,6 +976,24 @@ func _vitals_of(id: int) -> Vector2:
 	return Vector2(st.shield, st.health) if st != null else Vector2.ZERO
 
 
+## The portrait strip follows authoritative life state, including our own
+## server state while local movement is predicted.
+func _portrait_life(players: Array) -> Dictionary:
+	var alive := {}
+	for p: Dictionary in players:
+		var state: PlayerSimState
+		if server != null:
+			var player: SimPlayer = server.world.players.get(p.id)
+			state = player.state if player != null else null
+		elif int(p.id) == client.local_id:
+			state = client.server_state
+		else:
+			state = _remote_cache.get(p.id)
+		if state != null:
+			alive[p.id] = state.alive
+	return alive
+
+
 ## Where a flag carrier is drawn: us at our view, others as rendered.
 func _flag_carrier_at(id: int) -> Vector3:
 	if id == local_id():
@@ -1043,7 +1061,8 @@ func _update_match_ui(delta: float) -> void:
 	var my_team := _team_of(local_id())
 	# Co-op shows the wave instead (_update_objective).
 	hud.set_teams(my_team, _team_scores() if my_team < 2 and _game_mode() != GameMode.WAVES else PackedInt32Array())
-	hud.set_players(_roster())
+	var players := _roster()
+	hud.set_players(players, _portrait_life(players))
 	var me := _local_player()
 	if me != null:
 		var names := PackedStringArray()
