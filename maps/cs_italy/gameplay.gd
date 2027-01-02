@@ -3,7 +3,7 @@ extends Node3D
 
 const MODEL := preload("res://maps/cs_italy/assets/counter_strike_italy.glb")
 const MODEL_SCALE := 0.01 # Sketchfab scene coordinates are centimeters.
-const MAP_SCALE := 1.0
+const MAP_SCALE := 2.0 # Larger playable streets; keep collision, spawns and pickups in scale.
 const MAP_CENTER_Z := 1.5
 
 var _spawns: Array[Transform3D] = []
@@ -12,7 +12,7 @@ var _spawns: Array[Transform3D] = []
 func _ready() -> void:
 	var model := MODEL.instantiate() as Node3D
 	model.name = "Italy"
-	model.scale = Vector3.ONE * MODEL_SCALE
+	model.scale = Vector3.ONE * MODEL_SCALE * MAP_SCALE
 	add_child(model)
 
 	var world := StaticBody3D.new()
