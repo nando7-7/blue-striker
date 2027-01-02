@@ -35,4 +35,4 @@ light_energy = 1.25
 shadow_enabled = true
 
 [node name="Italy" parent="." instance=ExtResource("1_model")]
-scale = Vector3(0.02, 0.02, 0.02)
+scale = Vector3(0.04, 0.04, 0.04)

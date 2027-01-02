@@ -3,7 +3,7 @@ extends Node3D
 
 const MODEL := preload("res://maps/cs_italy/assets/counter_strike_italy.glb")
 const MODEL_SCALE := 0.01 # Sketchfab scene coordinates are centimeters.
-const MAP_SCALE := 2.0 # Larger playable streets; keep collision, spawns and pickups in scale.
+const MAP_SCALE := 4.0 # Large playable streets; collision, spawns and pickups use the same factor.
 const MAP_CENTER_Z := 1.5
 
 var _spawns: Array[Transform3D] = []

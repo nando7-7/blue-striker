@@ -45,7 +45,7 @@ const DEFAULTS := {
 		"sprint_toggle": false,
 		"aim_toggle": false,
 		"aim_assist": true,  ## touch only (PLAN §3.11)
-		"aim_on_fire_release": false,  ## hold fire to aim; fire when released (touch and mouse)
+		"aim_while_firing": false,  ## hold fire to aim while the weapon fires normally
 		"auto_fire": false,  ## touch only
 		"touch_layout": {},  ## {v: 2, button id: [x, y, scale]} (TouchControls.DEFAULT_BUTTONS units)
 		"touch_opacity": 0.8,

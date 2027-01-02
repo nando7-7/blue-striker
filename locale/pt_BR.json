@@ -114,7 +114,7 @@
   "SETTING_CROUCH_TOGGLE": "Agachar: alternar em vez de segurar",
   "SETTING_SPRINT_TOGGLE": "Correr: alternar em vez de segurar",
   "SETTING_AIM_TOGGLE": "Mirar: alternar em vez de segurar",
-  "SETTING_AIM_FIRE_RELEASE": "Segure para mirar; atire ao soltar",
+  "SETTING_AIM_WHILE_FIRING": "Mirar automaticamente enquanto atira",
   "SETTING_FOV": "Campo de visão (vertical)",
   "SETTING_RENDER_SCALE": "Escala de renderização",
   "SETTING_FPS_CAP": "Limite de quadros por segundo",

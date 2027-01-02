@@ -20,7 +20,7 @@ const SCHEMA := {
 		["input", "crouch_toggle", "SETTING_CROUCH_TOGGLE", "check"],
 		["input", "sprint_toggle", "SETTING_SPRINT_TOGGLE", "check"],
 		["input", "aim_toggle", "SETTING_AIM_TOGGLE", "check"],
-		["input", "aim_on_fire_release", "SETTING_AIM_FIRE_RELEASE", "check"],
+		["input", "aim_while_firing", "SETTING_AIM_WHILE_FIRING", "check"],
 		["input", "aim_assist", "SETTING_AIM_ASSIST", "check"],
 		["input", "auto_fire", "SETTING_AUTO_FIRE", "check"],
 		["input", "touch_layout", "SETTING_TOUCH_LAYOUT", "action", "open_touch_editor"],

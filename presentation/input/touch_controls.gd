@@ -205,7 +205,7 @@ func _input(event: InputEvent) -> void:
 
 func release_all() -> void:
 	for index in _fingers.keys():
-		_on_up(index, false)
+		_on_up(index)
 	scope_on = false
 
 
@@ -222,8 +222,7 @@ func _on_down(index: int, pos: Vector2) -> void:
 		var kind: int = button.get("kind", Kind.BUTTON)
 		_fingers[index] = {"kind": kind, "origin": pos, "pos": pos, "button": button}
 		if kind == Kind.FIRE:
-			if not Settings.get_value("input", "aim_on_fire_release"):
-				input.press(PlayerCommand.Action.FIRE)
+			input.press(PlayerCommand.Action.FIRE)
 			input.touch_held |= PlayerCommand.Held.FIRE
 		elif button.has("toggle"):
 			scope_on = not scope_on
@@ -272,7 +271,7 @@ func _on_drag(index: int, pos: Vector2, relative: Vector2) -> void:
 	queue_redraw()
 
 
-func _on_up(index: int, fire_on_release: bool = true) -> void:
+func _on_up(index: int) -> void:
 	if not _fingers.has(index):
 		return
 	var f: Dictionary = _fingers[index]
@@ -283,8 +282,6 @@ func _on_up(index: int, fire_on_release: bool = true) -> void:
 			input.touch_held &= ~PlayerCommand.Held.SPRINT
 		Kind.FIRE:
 			input.touch_held &= ~PlayerCommand.Held.FIRE
-			if fire_on_release and Settings.get_value("input", "aim_on_fire_release"):
-				input.press(PlayerCommand.Action.FIRE)
 		Kind.BUTTON:
 			if f.button.has("held"):
 				input.touch_held &= ~int(f.button.held)

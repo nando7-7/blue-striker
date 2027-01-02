@@ -109,9 +109,8 @@ func build_command(tick: int) -> PlayerCommand:
 	var kb := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
 	c.set_move((kb + touch_move).limit_length(1.0))
 	var held := touch_held
-	var aim_fire := bool(Settings.get_value("input", "aim_on_fire_release"))
+	var aim_fire := bool(Settings.get_value("input", "aim_while_firing"))
 	if aim_fire and ((held & Held.FIRE) != 0 or _mouse_fire):
-		held &= ~Held.FIRE
 		held |= Held.AIM
 	if assist_fire:
 		held |= Held.FIRE
@@ -159,9 +158,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
 				_mouse_fire = event.pressed
-				if event.pressed and not Settings.get_value("input", "aim_on_fire_release"):
-					press(Action.FIRE)
-				elif not event.pressed and Settings.get_value("input", "aim_on_fire_release"):
+				if event.pressed:
 					press(Action.FIRE)
 			MOUSE_BUTTON_RIGHT:
 				if Settings.get_value("input", "aim_toggle"):

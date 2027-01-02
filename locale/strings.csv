@@ -114,7 +114,7 @@ SETTING_INVERT_Y,Invert vertical look
 SETTING_CROUCH_TOGGLE,Crouch: toggle instead of hold
 SETTING_SPRINT_TOGGLE,Sprint: toggle instead of hold
 SETTING_AIM_TOGGLE,Aim: toggle instead of hold
-SETTING_AIM_FIRE_RELEASE,"Hold fire to aim; shoot on release"
+SETTING_AIM_WHILE_FIRING,"Aim automatically while firing"
 SETTING_FOV,Field of view (vertical)
 SETTING_RENDER_SCALE,Render scale
 SETTING_FPS_CAP,Frame rate cap
