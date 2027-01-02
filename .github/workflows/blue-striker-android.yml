@@ -10,6 +10,7 @@ on:
       - 'game/**'
       - 'net/**'
       - 'ui/**'
+      - 'maps/**'
       - 'locale/**'
       - 'addons/**'
       - 'tools/**'
