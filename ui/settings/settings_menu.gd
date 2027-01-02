@@ -20,6 +20,7 @@ const SCHEMA := {
 		["input", "crouch_toggle", "SETTING_CROUCH_TOGGLE", "check"],
 		["input", "sprint_toggle", "SETTING_SPRINT_TOGGLE", "check"],
 		["input", "aim_toggle", "SETTING_AIM_TOGGLE", "check"],
+		["input", "aim_on_fire_release", "SETTING_AIM_FIRE_RELEASE", "check"],
 		["input", "aim_assist", "SETTING_AIM_ASSIST", "check"],
 		["input", "auto_fire", "SETTING_AUTO_FIRE", "check"],
 		["input", "touch_layout", "SETTING_TOUCH_LAYOUT", "action", "open_touch_editor"],
@@ -65,6 +66,7 @@ const CREDITS := [
 	["ABOUT_CREDIT_FONTS", "Indian Type Foundry (Rajdhani), The Exo 2 Project Authors (Exo 2)", "SIL OFL 1.1"],
 	["ABOUT_CREDIT_ENGINE", "Godot Engine contributors (godotengine.org)", "MIT"],
 	["ABOUT_CREDIT_ONLINE", "Epic Online Services (Epic Games); EOSG plugin by Delano Lourenco", "EOS SDK License, MIT"],
+	["ABOUT_CREDIT_ITALY", "pancakesbassoondonut (@vrchris)", "CC BY 4.0"],
 ]
 const REPO_URL := "https://github.com/Lunavael-Studios/IONFALL"
 const REMAPPABLE := ["move_forward", "move_back", "move_left", "move_right", "jump", "sprint", "crouch", "reload",
@@ -250,6 +252,16 @@ func _build_about_tab() -> Control:
 	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	link.pressed.connect(func() -> void: OS.shell_open(REPO_URL))
 	box.add_child(link)
+	var italy_source := UiStyle.menu_button("ABOUT_ITALY_SOURCE")
+	italy_source.custom_minimum_size = Vector2(320, 44)
+	italy_source.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	italy_source.pressed.connect(func() -> void: OS.shell_open("https://sketchfab.com/3d-models/counter-strike-italy-classic-cs-map-in-3d-672067616f7f44a19a0322694797a632"))
+	box.add_child(italy_source)
+	var cc_license := UiStyle.menu_button("ABOUT_CC_BY_LICENSE")
+	cc_license.custom_minimum_size = Vector2(320, 44)
+	cc_license.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cc_license.pressed.connect(func() -> void: OS.shell_open("https://creativecommons.org/licenses/by/4.0/"))
+	box.add_child(cc_license)
 	return scroll
 
 

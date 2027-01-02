@@ -6,7 +6,7 @@ extends RefCounted
 
 const DEFAULT := "station"
 ## Maps offered in the menu, in order.
-const PLAYABLE := ["station", "spire", "foundry"]
+const PLAYABLE := ["station", "spire", "foundry", "cs_italy"]
 const LIST := {
 	"station": {
 		"name": "MAP_STATION",
@@ -31,6 +31,14 @@ const LIST := {
 		"gameplay": "res://maps/foundry/gameplay.tscn",
 		"presentation": "res://maps/foundry/presentation.tscn",
 		"exposure": 1.3,  ## MapDetail: tonemap exposure
+	},
+	"cs_italy": {
+		"name": "MAP_ITALY",
+		"blurb": "MAP_ITALY_BLURB",
+		"thumb": "res://ui/maps/foundry.png",
+		"gameplay": "res://maps/cs_italy/gameplay.tscn",
+		"presentation": "res://maps/cs_italy/presentation.tscn",
+		"exposure": 1.0,
 	},
 	"test_arena": {
 		"name": "MAP_TEST_ARENA",

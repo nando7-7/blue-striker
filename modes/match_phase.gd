@@ -3,7 +3,7 @@ extends RefCounted
 ## Server-owned match phases (PLAN §3.4). `match_id` stays the same for a whole
 ## match; `phase_seq` increments on each transition within it.
 
-enum { WAITING, COUNTDOWN, PLAYING, POST_MATCH, SUDDEN_DEATH }
+enum { WAITING, COUNTDOWN, PLAYING, POST_MATCH, SUDDEN_DEATH, ROUND_BREAK }
 
 ## Countdown, post-match, default time limit and sudden death (a tie at
 ## the time limit: the next score decides, then a draw; PLAN §2.4) last as
@@ -15,7 +15,7 @@ static func allows_damage(phase: int) -> bool:
 
 
 static func label_key(phase: int) -> String:
-	return ["PHASE_WAITING", "PHASE_COUNTDOWN", "PHASE_PLAYING", "PHASE_POST_MATCH", "PHASE_SUDDEN_DEATH"][clampi(phase, 0, 4)]
+	return ["PHASE_WAITING", "PHASE_COUNTDOWN", "PHASE_PLAYING", "PHASE_POST_MATCH", "PHASE_SUDDEN_DEATH", "PHASE_ROUND_BREAK"][clampi(phase, 0, 5)]
 
 
 ## Unique top scorer, or 0 when nobody leads alone.

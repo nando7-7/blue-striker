@@ -77,6 +77,9 @@ var _arms_ready: bool = false  ## first-person arms built (see _ensure_arms)
 var _arms_color := Color.WHITE
 var _life_dealt: float = 0.0
 var _life_taken: float = 0.0
+var _blue_money: int = 800
+var _shop_phase_seq: int = -1
+var _shop_wallet_label: Label
 var _remote_cache: Dictionary = {}  ## client: latest remote render states
 ## Our own tally of the current match, for partial results if the match
 ## never sends RESULTS (we quit or the host vanished, PLAN §3.13).
@@ -1055,6 +1058,14 @@ func _update_match_ui(delta: float) -> void:
 	var ends := server.phase_ends_tick if server != null else client.phase_ends_tick
 	var now := float(server.world.tick) if server != null else client.clock.server_time()
 	var playing := phase == MatchPhase.PLAYING or phase == MatchPhase.SUDDEN_DEATH
+	var phase_seq := server.phase_seq if server != null else client.phase_seq
+	if _game_mode() == GameMode.TACTICAL and phase == MatchPhase.ROUND_BREAK and phase_seq != _shop_phase_seq:
+		_shop_phase_seq = phase_seq
+		var scores := _team_scores()
+		var won := scores.size() >= 2 and scores[_team_of(local_id())] > scores[1 - _team_of(local_id())]
+		_blue_money += 500 if won else 250
+		if is_instance_valid(_shop_wallet_label):
+			_shop_wallet_label.text = "BlueMoney: $%d · próxima rodada" % _blue_money
 	# Co-op has no clock: the waves end it.
 	hud.set_timer(maxi(ceili((ends - now) / Sim.TICK_RATE), 0), playing and _game_mode() != GameMode.WAVES)
 	_update_objective()
@@ -1086,7 +1097,8 @@ func _update_match_ui(delta: float) -> void:
 		_death_label.visible = true
 	else:
 		_death_label.visible = false
-	var choosing := dead and not _results.visible
+	var tactical_shop := _game_mode() == GameMode.TACTICAL and phase == MatchPhase.ROUND_BREAK
+	var choosing := (dead and not _results.visible and _game_mode() != GameMode.TACTICAL) or tactical_shop
 	input.keep_cursor = choosing
 	if choosing != _loadout_bar.visible:
 		_loadout_bar.visible = choosing
@@ -1095,6 +1107,8 @@ func _update_match_ui(delta: float) -> void:
 			# Firing when we died: that button's release may land on the
 			# loadout bar, so don't carry the held trigger into the respawn.
 			input.release_mouse()
+	if is_instance_valid(_shop_wallet_label):
+		_shop_wallet_label.visible = tactical_shop
 	_banner.visible = not _results.visible
 	# Results until the next match starts; the scoreboard while held.
 	if _results.visible:
@@ -1260,6 +1274,10 @@ func _handle_event(e: Dictionary) -> void:
 					view.melee_impact()
 					audio.play_ui("melee_hit", 0.0)
 				_life_dealt += e.amount
+				if _game_mode() == GameMode.TACTICAL:
+					_blue_money += 25 if not e.killed else 275
+					if is_instance_valid(_shop_wallet_label):
+						_shop_wallet_label.text = "BlueMoney: $%d" % _blue_money
 			if e.target == me:
 				_life_taken += e.amount
 				if e.attacker != me and _position_of(e.attacker) != Vector3.INF:
@@ -1400,16 +1418,20 @@ func _build_ui() -> void:
 	_loadout_bar.add_theme_constant_override("separation", 12)
 	_loadout_bar.visible = false
 	var caption := _make_label(18, UiStyle.TEXT_DIM)
-	caption.text = "LOADOUT_PRIMARY"
+	caption.text = "LOJA TÁTICA · BlueMoney"
 	_loadout_bar.add_child(caption)
+	_shop_wallet_label = _make_label(18, UiStyle.GOOD)
+	_shop_wallet_label.text = "BlueMoney: $%d" % _blue_money
+	_loadout_bar.add_child(_shop_wallet_label)
+	var prices := [0, 1200, 1600, 1000, 3200]
 	for i in Loadouts.PRIMARIES.size():
 		var b := Button.new()
-		b.text = Loadouts.PRIMARIES[i].display_name
+		b.text = "%s\n$%d" % [Loadouts.PRIMARIES[i].display_name, prices[i]]
 		b.toggle_mode = true
 		b.button_pressed = i == config.primary
-		b.custom_minimum_size = Vector2(170, 56)
+		b.custom_minimum_size = Vector2(130, 56)
 		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(_choose_primary.bind(i))
+		b.pressed.connect(_buy_primary.bind(i, prices[i]))
 		_loadout_bar.add_child(b)
 	layer.add_child(_loadout_bar)
 	_scoreboard = MatchPanel.new()
@@ -1570,7 +1592,17 @@ func _choose_primary(i: int) -> void:
 	elif client != null:
 		client.send_loadout(i)
 	for k in Loadouts.PRIMARIES.size():
-		(_loadout_bar.get_child(k + 1) as Button).button_pressed = k == i
+		(_loadout_bar.get_child(k + 2) as Button).button_pressed = k == i
+
+
+func _buy_primary(i: int, price: int) -> void:
+	if _game_mode() == GameMode.TACTICAL and (server.phase if server != null else client.phase) == MatchPhase.ROUND_BREAK:
+		if _blue_money < price:
+			return
+		_blue_money -= price
+		if is_instance_valid(_shop_wallet_label):
+			_shop_wallet_label.text = "BlueMoney: $%d" % _blue_money
+	_choose_primary(i)
 
 
 ## The lobby match is over (results shown): everyone goes back to the

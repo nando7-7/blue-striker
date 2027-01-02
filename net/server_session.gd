@@ -115,6 +115,7 @@ var _departed: Dictionary = {}  ## reconnect token -> {player_id, score, expires
 var _avatar_by_player: Dictionary = {}  ## player id -> bounded profile portrait bytes
 var _bot_seq: int = 0
 var _rng := RandomNumberGenerator.new()
+var _tactical_round_winner: int = GameMode.NO_TEAM
 
 
 class Client:
@@ -177,6 +178,7 @@ func start(port: int, movement_config: MovementConfig, weapons: Array[WeaponData
 	world.friendly_fire = friendly_fire and game_mode != GameMode.WAVES
 	world.respawn_ticks = GameMode.respawn_ticks(game_mode)
 	world.configure(_rng.randi(), movement, spawns, spots)
+	_tactical_round_winner = GameMode.NO_TEAM
 	if game_mode == GameMode.CTF:
 		world.configure_flags(flag_bases)
 	if game_mode == GameMode.WAVES:
@@ -608,10 +610,31 @@ func _update_phase() -> void:
 				# itself starts from fresh spawns, with spawn protection, so
 				# nobody is mid-fight (or next to an enemy) at GO.
 				world.reset_match(world.match_seed)
+				_tactical_round_winner = GameMode.NO_TEAM
 				_set_phase(MatchPhase.PLAYING, world.tick + time_limit_ticks)
 				if waves != null:
 					waves.reset(world.tick)
 		MatchPhase.PLAYING:
+			if game_mode == GameMode.TACTICAL:
+				var alive := [0, 0]
+				for p: SimPlayer in world.players.values():
+					if p.alive and p.team < 2:
+						alive[p.team] += 1
+				if alive[0] == 0 or alive[1] == 0 or world.tick >= phase_ends_tick:
+					var winner := GameMode.NO_TEAM
+					if alive[0] > alive[1]:
+						winner = 0
+					elif alive[1] > alive[0]:
+						winner = 1
+					if winner < 2:
+						world.team_scores[winner] += 1
+					_tactical_round_winner = winner
+					_broadcast_roster()
+					if maxi(world.team_scores[0], world.team_scores[1]) >= GameMode.score_limit(GameMode.TACTICAL):
+						_end_match(MatchPhase.leader({1: world.team_scores[0], 2: world.team_scores[1]}))
+					else:
+						_set_phase(MatchPhase.ROUND_BREAK, world.tick + Sim.TICK_RATE * 12)
+				return
 			if waves != null:  # co-op: the waves decide, there is no time limit
 				var decided := waves.step()
 				if decided != 0:
@@ -651,6 +674,14 @@ func _update_phase() -> void:
 					d.score = 0  # scores belong to the finished match
 				_set_phase(MatchPhase.COUNTDOWN, world.tick + Balance.MODES.countdown_ticks)
 				_broadcast_roster()
+		MatchPhase.ROUND_BREAK:
+			if world.tick >= phase_ends_tick:
+				var round_scores := world.team_scores.duplicate()
+				world.reset_match(_rng.randi())
+				world.team_scores = round_scores
+				_tactical_round_winner = GameMode.NO_TEAM
+				_broadcast_roster()
+				_set_phase(MatchPhase.PLAYING, world.tick + time_limit_ticks)
 
 
 ## What decides the match: player scores (FFA) or team scores keyed by

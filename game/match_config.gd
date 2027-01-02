@@ -58,7 +58,7 @@ static func open_rejoin() -> Dictionary:
 ## 8-combatant host test, docs/perf/m4.md), a PC host 16 on LAN
 ## (docs/perf/host-caps.md) and 8 online: 16 hasn't been measured through
 ## the EOS relays.
-const PHONE_HOST_CAP := 4
+const PHONE_HOST_CAP := 8  ## tactical 4v4; mobile hosts can fill both teams
 const PC_HOST_CAP := 16
 const PC_ONLINE_HOST_CAP := 8
 

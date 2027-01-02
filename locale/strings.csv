@@ -66,6 +66,7 @@ RESULTS_DRAW,Draw
 RESULTS_WINNER,%s wins
 RESULTS_NEXT_MATCH,Next match in %d
 PHASE_SUDDEN_DEATH,"Sudden death: next point wins"
+PHASE_ROUND_BREAK,"Round break: buy equipment"
 DEATH_KILLED_BY,Killed by %s
 DEATH_KILLER_STATUS,"Their shield %d · health %d"
 DEATH_DAMAGE,"You dealt %d · took %d"
@@ -99,6 +100,9 @@ ABOUT_CREDIT_ENVIRONMENT,"Station environment, astronauts, animations"
 ABOUT_CREDIT_FONTS,Fonts
 ABOUT_CREDIT_ENGINE,Engine
 ABOUT_CREDIT_ONLINE,Online play
+ABOUT_CREDIT_ITALY,Italy map
+ABOUT_ITALY_SOURCE,Italy map model source
+ABOUT_CC_BY_LICENSE,Creative Commons BY 4.0 license
 ABOUT_LICENSE,"IONFALL is open source under the MIT License. Third-party assets keep their own licenses; the full list and license texts are in the source repository (art/ASSETS.csv, licenses/)."
 ABOUT_SOURCE,Source code and licenses
 SETTINGS_PRESS_KEY,Press a key… (Esc cancels)
@@ -110,6 +114,7 @@ SETTING_INVERT_Y,Invert vertical look
 SETTING_CROUCH_TOGGLE,Crouch: toggle instead of hold
 SETTING_SPRINT_TOGGLE,Sprint: toggle instead of hold
 SETTING_AIM_TOGGLE,Aim: toggle instead of hold
+SETTING_AIM_FIRE_RELEASE,"Hold fire to aim; shoot on release"
 SETTING_FOV,Field of view (vertical)
 SETTING_RENDER_SCALE,Render scale
 SETTING_FPS_CAP,Frame rate cap
@@ -164,6 +169,7 @@ NET_MAP_MISMATCH,"The host is on a different map (%s); update both devices to th
 MAP_STATION,Meridian Station
 MAP_SPIRE,Halcyon Spire
 MAP_FOUNDRY,Vesper Foundry
+MAP_ITALY,Italy
 MENU_MAP,"Map: %s  ›"
 MAP_TEST_ARENA,Test Arena
 MENU_TAGLINE,Arena combat · LAN & online · Cross-play
@@ -222,6 +228,7 @@ MODE_FFA,Free-for-all
 MODE_TDM,Team Deathmatch
 MODE_CTF,Capture the Flag
 MODE_WAVES,Co-op Waves
+MODE_TACTICAL,Tactical 4v4
 MODE_TDM_SHORT,Team DM
 MODE_CTF_SHORT,CTF
 CTF_GOAL,Take the enemy flag to your base
@@ -329,6 +336,7 @@ LOBBY_HOST_LEFT,The host closed the lobby
 MAP_STATION_BLURB,Compact station deck · close quarters
 MAP_SPIRE_BLURB,Open moon platform · long sightlines
 MAP_FOUNDRY_BLURB,Refinery yard · catwalks and close quarters
+MAP_ITALY_BLURB,Italian village streets · tight corners and short lanes
 MENU_SINGLE_PLAYER_SUB,Practice against bots on any map
 MENU_HOST_SUB,Open a LAN or online lobby
 MENU_HOST_LAN_SUB,Players on the same Wi-Fi join you

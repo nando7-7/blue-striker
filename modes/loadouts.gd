@@ -13,7 +13,7 @@ const ARC := preload("res://data/weapons/arc_launcher.tres")
 const RAIL := preload("res://data/weapons/rail_sniper.tres")
 const SMG := preload("res://data/weapons/flux_smg.tres")
 ## Choosable primaries, by loadout index.
-const PRIMARIES: Array[WeaponData] = [PULSE, BURST, SCATTER, SMG]
+const PRIMARIES: Array[WeaponData] = [PULSE, BURST, SCATTER, SMG, RAIL]
 
 
 ## The loadout for primary choice `index` (clamped).
